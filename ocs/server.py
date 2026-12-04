@@ -1,5 +1,6 @@
 """Loopback-only, token-protected, memory-only HTTP application."""
 import argparse
+import errno
 import base64
 import json
 import secrets
@@ -9,6 +10,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from .core import Definition, Editor
+from . import __version__
 
 WEB=Path(__file__).resolve().parent.parent/'web'
 
@@ -24,7 +26,8 @@ def make_server(port=8765):
         def valid_host(self): return self.headers.get('Host')==f'127.0.0.1:{self.server.server_port}'
         def do_GET(self):
             if not self.valid_host(): return self.send({'error':'Invalid host'},403)
-            files={'/':('index.html','text/html'),'/app.js':('app.js','text/javascript'),'/style.css':('style.css','text/css'),'/checksum.js':('checksum.js','text/javascript'),'/graph.js':('graph.js','text/javascript'),'/appearance.js':('appearance.js','text/javascript')}
+            if self.path=='/api/info':return self.send({'version':__version__,'editor':'local','ready':True})
+            files={'/':('index.html','text/html'),'/app.js':('app.js','text/javascript'),'/style.css':('style.css','text/css'),'/checksum.js':('checksum.js','text/javascript'),'/graph.js':('graph.js','text/javascript'),'/appearance.js':('appearance.js','text/javascript'),'/file-workflow.js':('file-workflow.js','text/javascript')}
             if self.path not in files:return self.send({'error':'Not found'},404)
             name,kind=files[self.path]; data=(WEB/name).read_bytes()
             if name=='index.html':data=data.replace(b'__TOKEN__',token.encode())
@@ -58,9 +61,18 @@ def make_server(port=8765):
     server=ThreadingHTTPServer(('127.0.0.1',port),Handler); server.editor=None; server.lock=threading.RLock()
     return server
 
+def make_available_server(port, attempts=20):
+    for candidate in range(port, port + attempts):
+        try:
+            return make_server(candidate)
+        except OSError as error:
+            if error.errno != errno.EADDRINUSE: raise
+    raise OSError('No free local port found. Close an older app server and try again.')
+
 def main():
     parser=argparse.ArgumentParser();parser.add_argument('--port',type=int,default=8765);parser.add_argument('--no-browser',action='store_true');parser.add_argument('--desktop',action='store_true');args=parser.parse_args()
-    server=make_server(args.port);url=f'http://127.0.0.1:{server.server_port}'
+    server=make_available_server(args.port)
+    url=f'http://127.0.0.1:{server.server_port}'
     print('Open Calibration Suite:',url,flush=True)
     if args.desktop:
         try:import webview

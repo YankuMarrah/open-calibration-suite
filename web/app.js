@@ -3,18 +3,31 @@ const $=id=>document.getElementById(id),token=document.querySelector('meta[name=
 let definition=null, original=null, profile=null, changed=0, panels=new Map(), busy=Promise.resolve();
 const status=text=>$('status').textContent=text;
 function safeRun(fn){busy=busy.then(fn).catch(e=>{status('Error · '+e.message);});return busy;}
-async function api(path,data={}){const r=await fetch('/api/'+path,{method:'POST',headers:{'Content-Type':'application/json','X-OCS-Token':token},body:JSON.stringify(data)});const result=await r.json();if(!r.ok)throw Error(result.error||'Request failed');return result;}
+async function api(path,data={}){
+ let r;
+ try{r=await fetch('/api/'+path,{method:'POST',headers:{'Content-Type':'application/json','X-OCS-Token':token},body:JSON.stringify(data)});}
+ catch(_){throw Error('Local editor is unavailable. Start the app launcher and use the browser window it opens');}
+ let result;try{result=await r.json();}catch(_){throw Error('This page is connected to an incompatible or stopped app. Restart using the launcher');}
+ if(!r.ok)throw Error(r.status===403?'This page has expired. Refresh it or reopen the app using its launcher':result.error||'Request failed');
+ return result;
+}
 function base64(bytes){let out='';for(let i=0;i<bytes.length;i+=32768)out+=String.fromCharCode(...bytes.subarray(i,i+32768));return btoa(out);}
 function unbase64(text){return Uint8Array.from(atob(text),c=>c.charCodeAt(0));}
 function download(bytes,name,type='application/octet-stream'){const a=document.createElement('a'),url=URL.createObjectURL(new Blob([bytes],{type}));a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);}
 function el(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;}
 function report(receipt){changed=receipt.changes.length;status(`${changed?'● Modified':'Unmodified'} · ${changed} changed bytes · original preserved · checksums ${receipt.checksum_recalculated?'repaired':'not recalculated'}`);document.title=(changed?'● ':'')+'Open Calibration Suite';}
-$('open').onclick=()=>safeRun(async()=>{
- if(changed&&!confirm('Discard unsaved edits and open another workspace?'))return;
- const x=$('xdf').files[0],b=$('bin').files[0];if(!x||!b)throw Error('Choose both an XDF and BIN');
- status('Loading definition…');const bytes=new Uint8Array(await b.arrayBuffer());const result=await api('open',{xdf:base64(new Uint8Array(await x.arrayBuffer())),bin:base64(bytes),name:b.name});
- definition=result;original=bytes;panels.clear();$('panels').replaceChildren();$('notice').textContent=result.title+' · '+result.items.length+' parameters\n'+result.warnings.join('\n');changed=0;renderTree();report(await api('receipt'));
-});
+async function loadWorkspace(x,b){
+ status('Opening '+x.name+' + '+b.name+'…');
+ const bytes=new Uint8Array(await b.arrayBuffer());
+ if(!bytes.length || bytes.length>16*1024*1024)throw Error('BIN must be between 1 byte and 16 MiB');
+ if(!x.size || x.size>32*1024*1024)throw Error('XDF must be between 1 byte and 32 MiB');
+ const result=await api('open',{xdf:base64(new Uint8Array(await x.arrayBuffer())),bin:base64(bytes),name:b.name});
+ definition=result;original=bytes;panels.clear();$('panels').replaceChildren();$('search').value='';
+ $('notice').textContent=result.title+' · '+result.items.length+' parameters · '+b.name+' ('+bytes.length.toLocaleString()+' bytes)\n'+result.warnings.join('\n');
+ changed=0;renderTree();report(await api('receipt'));
+ const firstCategory=$('tree').querySelector('details');if(firstCategory)firstCategory.open=true;
+}
+initializeFileWorkflow({document,enqueue:safeRun,load:loadWorkspace,onError:message=>status('Open failed · '+message),confirmReplace:()=>!changed||confirm('Discard unsaved edits and open the selected files?')});
 function renderTree(){if(!definition)return;const query=$('search').value.toLowerCase(),groups=new Map();for(const item of definition.items){if(![item.title,item.description,...item.categories].join(' ').toLowerCase().includes(query))continue;for(const name of [...new Set(item.categories.length?item.categories:['Uncategorized'])]){if(!groups.has(name))groups.set(name,[]);groups.get(name).push(item);}}
  const fragment=document.createDocumentFragment();for(const [name,items]of [...groups].sort((a,b)=>a[0].localeCompare(b[0]))){const d=el('details'),s=el('summary',name+' · '+items.length);d.open=!!query;d.append(s);for(const item of items){const b=el('button',item.title,'tree-item');b.dataset.kind=item.kind;b.onclick=()=>safeRun(()=>openPanel(item));d.append(b);}fragment.append(d);}$('tree').replaceChildren(fragment);}
 $('search').oninput=renderTree;

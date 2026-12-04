@@ -15,3 +15,13 @@ Unsupported fields are reported separately from successful parsing. These tests 
 The existing 11 Python tests and checksum tests still pass. New JavaScript behavior tests cover the classic default, switching/persisting themes, unavailable browser storage, preserving panel selections, menu command dispatch, stack layout and closing panels. All three frontend scripts pass syntax checks.
 
 Chrome on macOS was exercised through native controls: Classic Windows loaded by default; synthetic XDF/BIN opened; both surface and curve windows displayed; Modern Dark and Classic Windows were switched with the surface panel retained; maximize/restore state changed correctly; the Window menu opened and Tile was invoked. A screenshot of the actual classic interface is provided with the local delivery. No new native Windows execution was performed. Core parsing/editing/checksum behavior is unchanged.
+
+## Version 0.3 file opening fix
+
+Classic Windows is the primary development baseline. Both file selections are visible. Selecting the second file automatically opens the workspace in either selection order; an explicit reload button remains. Direct HTML-file opening explains how to start the local app. Errors appear in an alert banner. The launcher tries another port if an older process is listening.
+
+13 Python tests pass, including version/assets and occupied-port launch behavior. File-workflow JavaScript tests cover both selection orders, duplicate queued events, explicit reload, unsaved cancellation, invalid-file error/retry and file-protocol instructions. Appearance and checksum tests still pass.
+
+A fresh v37/1 MiB private BIN HTTP test opened 870 definitions in about 67 ms, edited a scalar, exported a separate buffer and reopened the edited value. Original hash was preserved. The all-fields private test passed 1,605 fields / 29,158 cells again. Chrome UI confirmed selected filenames, automatic loading after selecting the BIN, and an expanded parameter tree without pressing reload. The native UI test used synthetic fixtures; private validation used the identical backend with real local inputs. These files remain external to every delivery.
+
+The exact cause of the user's earlier failure was not observed on their laptop. Requiring an extra load action, direct-file execution without a server, and an occupied port were identified workflow failure paths and addressed; this does not claim to have reproduced their particular machine state.

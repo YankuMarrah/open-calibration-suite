@@ -19,6 +19,8 @@ jobs:
       - run: python -m unittest discover -s tests -v
       - run: node tests/checksum.cjs
       - run: node tests/appearance.cjs
+      - run: node tests/file-workflow.cjs
+      - run: node --check web/file-workflow.js
       - run: node --check web/appearance.js
       - run: node --check web/app.js
       - run: node --check web/graph.js

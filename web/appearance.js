@@ -37,7 +37,7 @@ function initializeAppearance({safeRun, refresh, panels}) {
     panels.clear();
   }));
   document.getElementById('workflow-help').addEventListener('click', () => {
-    alert('Open an XDF and BIN, then Load workspace. Expand a category to open parameter windows. Edit a number and leave the cell to commit. Ctrl/Cmd-click selects cells for bulk edits. Drag curve points; drag surfaces to rotate, or Shift-drag a surface point to edit. Undo/Redo operates on whole transactions. Save creates a separate BIN. Appearance changes preserve all edits.');
+    alert('Choose your XDF and BIN; the workspace opens automatically. Expand a category to open parameter windows. Edit a number and leave the cell to commit. Ctrl/Cmd-click selects cells for bulk edits. Drag curve points; drag surfaces to rotate, or Shift-drag a surface point to edit. Undo/Redo operates on whole transactions. Save creates a separate BIN. Appearance changes preserve all edits.');
   });
 
   // Native details elements keep menus operable with keyboard and touch.

@@ -1,0 +1,9 @@
+{
+  "status": "PASS",
+  "definitions_loaded_via_http": 870,
+  "bin_bytes": 1048576,
+  "load_ms": 66.83,
+  "real_scalar_edit_export_reopen": true,
+  "original_preserved": true,
+  "private_files_bundled": false
+}

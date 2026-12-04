@@ -7,8 +7,8 @@
   "fields_edited_saved_reopened_undone_redone": 1605,
   "raw_only_fields": 0,
   "unreadable_fields": [],
-  "parse_ms": 32.88,
-  "total_seconds": 2.35,
+  "parse_ms": 35.59,
+  "total_seconds": 2.39,
   "original_preserved": true,
   "scope": "Local parser/storage tests; no firmware semantics or hardware certification"
 }

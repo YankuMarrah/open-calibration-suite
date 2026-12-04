@@ -1,5 +1,5 @@
 import base64,json,threading,unittest,urllib.request,urllib.error,re
-from ocs.server import make_server
+from ocs.server import make_server, make_available_server
 from test_core import ROOT
 
 class ServerTests(unittest.TestCase):
@@ -12,6 +12,19 @@ class ServerTests(unittest.TestCase):
     def post(self,path,data,token=None):
         req=urllib.request.Request(self.url+'/api/'+path,json.dumps(data).encode(),headers={'X-OCS-Token':self.token if token is None else token,'Content-Type':'application/json'})
         with urllib.request.urlopen(req) as r:return json.load(r)
+    def test_launch_avoids_occupied_port(self):
+        second=make_available_server(self.server.server_port)
+        try:self.assertNotEqual(second.server_port,self.server.server_port)
+        finally:second.server_close()
+
+    def test_current_assets_and_version(self):
+        with urllib.request.urlopen(self.url+'/api/info') as r:
+            info=json.load(r);self.assertEqual(info['version'],'0.3.0');self.assertTrue(info['ready'])
+        for name in ['file-workflow.js','appearance.js','app.js','graph.js']:
+            with urllib.request.urlopen(self.url+'/'+name) as r:self.assertEqual(r.status,200)
+        self.assertIn('id="workspace-files"',self.html)
+        self.assertIn('id="load-error"',self.html)
+
     def test_http_save_reopen_and_reject(self):
         with self.assertRaises(urllib.error.HTTPError):self.post('receipt',{},token='wrong')
         with self.assertRaises(urllib.error.HTTPError):self.post('open',{'xdf':base64.b64encode(b'<invalid').decode(),'bin':'AA=='})

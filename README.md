@@ -2,7 +2,9 @@
 
 An offline, local-first binary calibration editor with an original desktop-style workbench: searchable categories, multiple parameter panels, editable tables and axes, switches, curve dragging, rotatable 3D surfaces, original comparisons, bulk selection, undo/redo, edit receipts and separate BIN downloads.
 
-**MVP 0.2.** This is an independent implementation, unaffiliated with TunerPro. Definition storage support does not establish correct firmware semantics, safe settings, or flash readiness. No ECU flashing is implemented.
+**Local editor 0.3.** This is an independent implementation, unaffiliated with TunerPro. Definition storage support does not establish correct firmware semantics, safe settings, or flash readiness. No ECU flashing is implemented.
+
+Classic Windows is the main interface we are continuing to develop. The application opens user-selected XDF and BIN files; no demo is loaded automatically. `examples/` contains optional invented fixtures for trying the controls.
 
 ## Run
 
@@ -12,9 +14,11 @@ Install Python 3.9 or newer, then double-click `Start-macOS.command` or `Start-W
 python3 -m ocs.server
 ```
 
-On Windows use `py -3` instead of `python3`. The browser opens a loopback-only local app. No network connection, npm, paid API, or third-party Python package is required. Select `examples/demo.xdf` and `examples/demo.bin`, then **Load workspace** to try the synthetic sample. Open your own XDF and BIN the same way. Files stay in memory on your computer; closing the server discards the session.
+On Windows use `py -3` instead of `python3`. The browser opens a loopback-only local app. If an older copy is running, the launcher chooses another available local port. No network connection, npm, paid API, or third-party Python package is required. Select `examples/demo.xdf` and `examples/demo.bin`; the workspace opens automatically once both are selected to try the synthetic sample. Choose your own XDF and BIN the same way; selected filenames are always visible above the workspace. Either selection order works. **Reload selected files** explicitly reopens the same pair. Files stay in memory on your computer; closing the server discards the session.
 
 An optional native window is available with `pip install pywebview` followed by `python3 -m ocs.server --desktop`. This shell is untested in this release; browser mode is the tested delivery. Windows execution and native installer signing are not yet tested. No precompiled native executables are included.
+
+Do not open `web/index.html` directly or use Dropbox's HTML preview as the editor. Run the launcher from the extracted folder on your laptop. A direct-file opening now shows instructions instead of leaving nonworking file controls. Dropbox mobile can display screenshots and files; the Python-backed editor runs on the laptop.
 
 ## Appearance
 
@@ -43,6 +47,7 @@ The inherited ME7 SW0003 engine is optional and unchanged. It is **not universal
 python3 -m unittest discover -s tests -v
 node tests/checksum.cjs
 node tests/appearance.cjs
+node tests/file-workflow.cjs
 node --check web/app.js
 node --check web/graph.js
 ```
