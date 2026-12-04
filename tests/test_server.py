@@ -19,11 +19,25 @@ class ServerTests(unittest.TestCase):
 
     def test_current_assets_and_version(self):
         with urllib.request.urlopen(self.url+'/api/info') as r:
-            info=json.load(r);self.assertEqual(info['version'],'0.3.0');self.assertTrue(info['ready'])
-        for name in ['file-workflow.js','appearance.js','app.js','graph.js']:
+            info=json.load(r);self.assertEqual(info['version'],'0.4.0');self.assertTrue(info['ready'])
+        for name in ['file-workflow.js','appearance.js','app.js','graph.js','window-manager.js','table-tools.js']:
             with urllib.request.urlopen(self.url+'/'+name) as r:self.assertEqual(r.status,200)
         self.assertIn('id="workspace-files"',self.html)
         self.assertIn('id="load-error"',self.html)
+
+    def test_compare_diff_hex_and_close(self):
+        files={k:base64.b64encode((ROOT/'examples'/('demo.'+ext)).read_bytes()).decode() for k,ext in [('xdf','xdf'),('bin','bin')]}
+        definition=self.post('open',files);key=definition['items'][1]['fields'][0]['key']
+        comparison=bytearray((ROOT/'examples/demo.bin').read_bytes());comparison[48]=12
+        self.post('compare',{'bin':base64.b64encode(comparison).decode(),'name':'other.bin'})
+        self.assertEqual(self.post('read',{'key':key})['comparison']['values'][0],3)
+        diff=self.post('diff',{});self.assertEqual(diff['total'],1);self.assertEqual(diff['baseline'],'other.bin')
+        self.assertEqual(self.post('receipt',{})['changes'],[])
+        view=self.post('hex',{'address':'0x30','count':16});self.assertEqual(view['working'][0],4)
+        with self.assertRaises(urllib.error.HTTPError):self.post('compare',{'bin':'AA=='})
+        self.post('clear-compare',{});self.assertEqual(self.post('diff',{})['total'],0)
+        self.post('close',{})
+        with self.assertRaises(urllib.error.HTTPError):self.post('read',{'key':key})
 
     def test_http_save_reopen_and_reject(self):
         with self.assertRaises(urllib.error.HTTPError):self.post('receipt',{},token='wrong')

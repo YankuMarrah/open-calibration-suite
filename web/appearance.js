@@ -1,7 +1,7 @@
 'use strict';
 
 // UI-only preferences: never touch the binary editor, history or file payloads.
-function initializeAppearance({safeRun, refresh, panels}) {
+function initializeAppearance({safeRun, refresh, panels, windows}) {
   const picker = document.getElementById('appearance');
   const panelHost = document.getElementById('panels');
   const storageKey = 'ocs.appearance';
@@ -27,12 +27,14 @@ function initializeAppearance({safeRun, refresh, panels}) {
   }
   for (const button of document.querySelectorAll('[data-layout]')) {
     button.addEventListener('click', () => {
+      if(windows){windows.arrange(button.dataset.layout);return;}
       panelHost.dataset.layout = button.dataset.layout;
       for (const panel of panels.values()) panel.node.classList.remove('maximized');
       safeRun(refresh);
     });
   }
   document.getElementById('close-panels').addEventListener('click', () => safeRun(async () => {
+    if(windows){windows.closeAll();return;}
     for (const panel of panels.values()) panel.node.remove();
     panels.clear();
   }));

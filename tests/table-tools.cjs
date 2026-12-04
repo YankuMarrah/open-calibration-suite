@@ -1,0 +1,12 @@
+'use strict';
+const assert=require('node:assert/strict'),tools=require('../web/table-tools.js');
+assert.deepEqual(tools.range(1,6,4),[1,2,5,6]);
+assert.deepEqual(tools.range(6,1,4),[1,2,5,6]);
+const field={key:'z',rows:3,cols:4};const pasted=tools.paste('1\t2\n3\t4',field,1);
+assert.deepEqual(pasted.map(c=>c.index),[1,2,5,6]);assert.deepEqual(pasted.map(c=>c.value),[1,2,3,4]);
+assert.throws(()=>tools.paste('1 2\n3',field,0),/rectangular/);
+assert.throws(()=>tools.paste('1\t2',field,3),/exceeds/);
+assert.throws(()=>tools.paste('Infinity',field,0),/finite/);
+assert.equal(tools.tsv(pasted.map(c=>({...c,current:c.value})),4),'1\t2\n3\t4');
+assert.throws(()=>tools.tsv([{index:0,current:1},{index:2,current:2}],4),/rectangle/);
+console.log('PASS: rectangular selection, reverse selection, TSV copy, paste offsets and bounds/nonfinite/ragged refusal');

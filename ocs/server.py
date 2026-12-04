@@ -27,7 +27,7 @@ def make_server(port=8765):
         def do_GET(self):
             if not self.valid_host(): return self.send({'error':'Invalid host'},403)
             if self.path=='/api/info':return self.send({'version':__version__,'editor':'local','ready':True})
-            files={'/':('index.html','text/html'),'/app.js':('app.js','text/javascript'),'/style.css':('style.css','text/css'),'/checksum.js':('checksum.js','text/javascript'),'/graph.js':('graph.js','text/javascript'),'/appearance.js':('appearance.js','text/javascript'),'/file-workflow.js':('file-workflow.js','text/javascript')}
+            files={'/':('index.html','text/html'),'/app.js':('app.js','text/javascript'),'/style.css':('style.css','text/css'),'/checksum.js':('checksum.js','text/javascript'),'/graph.js':('graph.js','text/javascript'),'/appearance.js':('appearance.js','text/javascript'),'/file-workflow.js':('file-workflow.js','text/javascript'),'/window-manager.js':('window-manager.js','text/javascript'),'/table-tools.js':('table-tools.js','text/javascript')}
             if self.path not in files:return self.send({'error':'Not found'},404)
             name,kind=files[self.path]; data=(WEB/name).read_bytes()
             if name=='index.html':data=data.replace(b'__TOKEN__',token.encode())
@@ -41,15 +41,39 @@ def make_server(port=8765):
                 if not 0<size<=48*1024*1024: raise ValueError('Request too large')
                 data=json.loads(self.rfile.read(size))
                 with self.server.lock:
-                    if self.path=='/api/open':
+                    if self.path=='/api/close':
+                        self.server.editor=None;self.server.comparison=None;result={'closed':True}
+                    elif self.path=='/api/open':
                         definition=Definition(base64.b64decode(data['xdf'],validate=True)); binary=base64.b64decode(data['bin'],validate=True)
                         if not 0<len(binary)<=16*1024*1024:raise ValueError('BIN size must be 1 byte to 16 MiB')
                         editor=Editor(definition,binary,Path(data.get('name','input.bin')).name)
-                        self.server.editor=editor; result=definition.summary()
+                        self.server.editor=editor;self.server.comparison=None;result=definition.summary()
                     else:
                         e=self.server.editor
                         if e is None:raise ValueError('Open XDF and BIN first')
-                        if self.path=='/api/read':result=e.read(data['key'])
+                        if self.path=='/api/read':
+                            result=e.read(data['key'])
+                            if self.server.comparison is not None:
+                                compare=self.server.comparison.read(data['key']);result['comparison']={'values':compare['values'],'raw':compare['raw']}
+                        elif self.path=='/api/compare':
+                            binary=base64.b64decode(data['bin'],validate=True)
+                            if len(binary)!=len(e.original):raise ValueError('Comparison BIN must have the same length as the working BIN')
+                            self.server.comparison=Editor(e.definition,binary,Path(data.get('name','comparison.bin')).name)
+                            result={'name':self.server.comparison.name,'size':len(binary)}
+                        elif self.path=='/api/clear-compare':self.server.comparison=None;result={'cleared':True}
+                        elif self.path=='/api/diff':
+                            comparison=self.server.comparison;baseline=comparison.original if comparison is not None else e.original
+                            rows=[];total=0
+                            for i,(a,b) in enumerate(zip(baseline,e.working)):
+                                if a!=b:
+                                    total+=1
+                                    if len(rows)<2000:rows.append({'address':i,'baseline':a,'working':b})
+                            result={'baseline':comparison.name if comparison is not None else 'Opened original','total':total,'rows':rows,'truncated':total>len(rows)}
+                        elif self.path=='/api/hex':
+                            start=int(str(data.get('address',0)),0);count=min(1024,max(16,int(data.get('count',256))))
+                            if start<0 or start>=len(e.working):raise ValueError('Address outside BIN')
+                            end=min(len(e.working),start+count)
+                            result={'address':start,'original':list(e.original[start:end]),'working':list(e.working[start:end]),'size':len(e.working)}
                         elif self.path=='/api/edit':result=e.edit(data['changes'])
                         elif self.path=='/api/undo':e.undo();result=e.receipt()
                         elif self.path=='/api/redo':e.redo();result=e.receipt()
@@ -58,7 +82,7 @@ def make_server(port=8765):
                         else:raise ValueError('Unknown endpoint')
                 self.send(result)
             except (ValueError,KeyError,TypeError,OverflowError,RecursionError, ET.ParseError) as error:self.send({'error':str(error)},400)
-    server=ThreadingHTTPServer(('127.0.0.1',port),Handler); server.editor=None; server.lock=threading.RLock()
+    server=ThreadingHTTPServer(('127.0.0.1',port),Handler); server.editor=None; server.comparison=None; server.lock=threading.RLock()
     return server
 
 def make_available_server(port, attempts=20):

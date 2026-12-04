@@ -2,7 +2,7 @@
 
 An offline, local-first binary calibration editor with an original desktop-style workbench: searchable categories, multiple parameter panels, editable tables and axes, switches, curve dragging, rotatable 3D surfaces, original comparisons, bulk selection, undo/redo, edit receipts and separate BIN downloads.
 
-**Local editor 0.3.** This is an independent implementation, unaffiliated with TunerPro. Definition storage support does not establish correct firmware semantics, safe settings, or flash readiness. No ECU flashing is implemented.
+**Local editor 0.4.** This is an independent implementation, unaffiliated with TunerPro. Definition storage support does not establish correct firmware semantics, safe settings, or flash readiness. No ECU flashing is implemented.
 
 Classic Windows is the main interface we are continuing to develop. The application opens user-selected XDF and BIN files; no demo is loaded automatically. `examples/` contains optional invented fixtures for trying the controls.
 
@@ -24,16 +24,31 @@ Do not open `web/index.html` directly or use Dropbox's HTML preview as the edito
 
 Choose **Appearance → Classic Windows** in the top right, or **View → Classic Windows** in the menu. This is the default for a new browser profile. It uses light gray beveled controls, blue title bars, a compact parameter tree with type icons, dense numeric grids, and white graphs with blue lines/red points. **Modern Dark** remains available. The choice is remembered locally when browser storage is available; switching modes preserves edits and history.
 
-File/Edit/Tools menus use the same operations as the toolbar. Window offers tile/stack and close-all controls. Each parameter panel can be resized or maximized/restored. This is an original theme inspired by familiar Windows calibration tools, not a pixel-identical TunerPro copy or a native Windows executable.
+File/Edit/Tools menus use the same operations as the toolbar. Each parameter opens as an independent workspace window, sized for its stored rows and columns. Drag its title bar; resize any edge or corner; use minimize/maximize/restore and close. Window provides tile, cascade, next, restore-all and an open-window list. Positions and sizes are remembered per definition and parameter, when browser storage is available. This is an original theme inspired by familiar Windows calibration tools, not a pixel-identical TunerPro copy or a native Windows executable.
 
 ## Workflow
 
 - Search parameter names, descriptions or FR modules. Expand a category and open parameters side by side.
 - Edit a numeric cell and leave the cell to commit. Green cells differ from the original. Original values appear below each cell. Storage rounding is visible in the committed value; this is not a safe tuning range.
-- Ctrl/Cmd-click cells to select them. Set, add or scale selected values as one atomic transaction. Each graph/table/axis uses the same underlying byte buffer, so overlapping views update together.
+- Click a cell to select it, Shift-click to select a rectangle, or Ctrl/Cmd-click to extend the selection. Set, add or scale selected values as one atomic transaction. Each graph/table/axis uses the same underlying byte buffer, so overlapping views update together.
 - Drag a curve point vertically. Drag a surface to rotate it; **Shift-drag a point** vertically to change its value. Table editing remains available for precise values.
 - Use Undo/Redo for whole transactions. Save downloads `NAME-edited.bin`; the chosen original is never written. Download the edit receipt separately for byte addresses, requested values, stored values and hashes.
 - Descriptions preserve confidence statements and FR module text. The application does not automatically mark a legacy parameter as verified.
+
+## Desktop menus and editor tools
+
+- **File:** open/reload XDF/BIN, separate save, receipt and close workspace.
+- **Edit:** undo/redo, select all active body cells, copy selected numeric grid, paste a rectangular grid, revert selected cells to the opened original. Copy and paste dialogs use the normal text clipboard and validate the entire grid before committing one undoable transaction.
+- **XDF:** choose definition, inspect definition information and unsupported constructs, export an item-summary CSV. Definition authoring/writeback remains future work.
+- **View:** themes, parameter search, table/graph switch, original values, cell colors, reverse display rows or columns. Reversing display never changes stored addressing.
+- **Compare:** one external BIN of the same size, per-cell comparison and working-minus-comparison differences, and a byte-difference list (first 2,000 rows with the full count). Without an external BIN, the list compares against the opened original. The comparison cannot write working bytes.
+- **Tools:** compatible checksum profile and a read-only, addressable hex view.
+- **Window:** tile/cascade/next, restore all, close all, activate or restore a named open window.
+- **Help:** quick guide and explicit implemented/not-implemented status.
+
+Shortcuts: Ctrl/Cmd+S saves a separate BIN, Ctrl/Cmd+F focuses search, F11 toggles the active table/graph, Ctrl+F6 advances the active editor. Undo/redo shortcuts work outside text-entry controls; text fields retain native text undo. Open menus support Up/Down/Home/End and Escape. Commands requiring a workspace or selection are disabled until available. Browser-reserved shortcuts may be intercepted by the browser before reaching the app.
+
+There is no hardware communication in this release. See the [feature coverage and next priorities](docs/feature-coverage.md).
 
 ## Checksum plugin
 
@@ -48,6 +63,9 @@ python3 -m unittest discover -s tests -v
 node tests/checksum.cjs
 node tests/appearance.cjs
 node tests/file-workflow.cjs
+node tests/windows.cjs
+node tests/table-tools.cjs
+node tests/startup.cjs
 node --check web/app.js
 node --check web/graph.js
 ```
