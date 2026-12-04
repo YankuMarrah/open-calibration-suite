@@ -1,0 +1,23 @@
+import base64,json,threading,unittest,urllib.request,urllib.error,re
+from ocs.server import make_server
+from test_core import ROOT
+
+class ServerTests(unittest.TestCase):
+    def setUp(self):
+        self.server=make_server(0);self.thread=threading.Thread(target=self.server.serve_forever,daemon=True);self.thread.start();self.url=f'http://127.0.0.1:{self.server.server_port}'
+        with urllib.request.urlopen(self.url) as r:
+            self.html=r.read().decode();self.assertIn("frame-ancestors 'none'",r.headers['Content-Security-Policy'])
+        self.token=re.search('name="ocs-token" content="([^"]+)"',self.html)[1]
+    def tearDown(self):self.server.shutdown();self.server.server_close()
+    def post(self,path,data,token=None):
+        req=urllib.request.Request(self.url+'/api/'+path,json.dumps(data).encode(),headers={'X-OCS-Token':self.token if token is None else token,'Content-Type':'application/json'})
+        with urllib.request.urlopen(req) as r:return json.load(r)
+    def test_http_save_reopen_and_reject(self):
+        with self.assertRaises(urllib.error.HTTPError):self.post('receipt',{},token='wrong')
+        with self.assertRaises(urllib.error.HTTPError):self.post('open',{'xdf':base64.b64encode(b'<invalid').decode(),'bin':'AA=='})
+        files={k:base64.b64encode((ROOT/'examples'/('demo.'+ext)).read_bytes()).decode() for k,ext in [('xdf','xdf'),('bin','bin')]};files['name']='demo.bin';d=self.post('open',files);key=d['items'][1]['fields'][0]['key']
+        self.post('edit',{'changes':[{'key':key,'index':0,'value':3}]});saved=self.post('save',{});self.assertEqual(saved['name'],'demo-edited.bin');self.assertEqual(base64.b64decode(saved['bin'])[48],12)
+        self.post('undo',{});self.assertEqual(self.post('receipt',{})['changes'],[]);self.post('redo',{});self.assertEqual(self.post('save',{})['bin'],saved['bin'])
+        files['bin']=saved['bin'];self.post('open',files);self.assertEqual(self.post('read',{'key':key})['values'][0],3)
+
+if __name__=='__main__':unittest.main()

@@ -1,0 +1,11 @@
+{
+  "status": "PASS",
+  "original_checksum_valid": false,
+  "repairs": 6,
+  "measured_checks": 72,
+  "protected_byte_refusals": 106,
+  "idempotent": true,
+  "original_preserved": true,
+  "algorithm": "unchanged inherited ME7Sum-profile implementation",
+  "native_oracle_retested": false
+}

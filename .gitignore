@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+.venv/
+.DS_Store
+build/
+dist/
+private/
+work/
+*.bin
+!examples/demo.bin
+*.xdf
+!examples/demo.xdf
+*.zip
+*.log
+*.receipt.json

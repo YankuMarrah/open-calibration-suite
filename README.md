@@ -1,0 +1,55 @@
+# Open Calibration Suite
+
+An offline, local-first binary calibration editor with an original desktop-style workbench: searchable categories, multiple parameter panels, editable tables and axes, switches, curve dragging, rotatable 3D surfaces, original comparisons, bulk selection, undo/redo, edit receipts and separate BIN downloads.
+
+**MVP 0.1.** This is an independent implementation, unaffiliated with TunerPro. Definition storage support does not establish correct firmware semantics, safe settings, or flash readiness. No ECU flashing is implemented.
+
+## Run
+
+Install Python 3.9 or newer, then double-click `Start-macOS.command` or `Start-Windows.cmd`. Alternatively, from this folder:
+
+```sh
+python3 -m ocs.server
+```
+
+On Windows use `py -3` instead of `python3`. The browser opens a loopback-only local app. No network connection, npm, paid API, or third-party Python package is required. Select `examples/demo.xdf` and `examples/demo.bin`, then **Load workspace** to try the synthetic sample. Open your own XDF and BIN the same way. Files stay in memory on your computer; closing the server discards the session.
+
+An optional native window is available with `pip install pywebview` followed by `python3 -m ocs.server --desktop`. This shell is untested in this release; browser mode is the tested delivery. Windows execution and native installer signing are not yet tested. No precompiled native executables are included.
+
+## Workflow
+
+- Search parameter names, descriptions or FR modules. Expand a category and open parameters side by side.
+- Edit a numeric cell and leave the cell to commit. Green cells differ from the original. Original values appear below each cell. Storage rounding is visible in the committed value; this is not a safe tuning range.
+- Ctrl/Cmd-click cells to select them. Set, add or scale selected values as one atomic transaction. Each graph/table/axis uses the same underlying byte buffer, so overlapping views update together.
+- Drag a curve point vertically. Drag a surface to rotate it; **Shift-drag a point** vertically to change its value. Table editing remains available for precise values.
+- Use Undo/Redo for whole transactions. Save downloads `NAME-edited.bin`; the chosen original is never written. Download the edit receipt separately for byte addresses, requested values, stored values and hashes.
+- Descriptions preserve confidence statements and FR module text. The application does not automatically mark a legacy parameter as verified.
+
+## Checksum plugin
+
+The inherited ME7 SW0003 engine is optional and unchanged. It is **not universal** and XDF checksum/plugin entries are not executed. Import your locally held validated v37 `checksum-profile.json` using **Checksum profile**. The app pins the exact profile file hash, requires the exact original BIN hash, and refuses protected code/layout changes before repair. An edited baseline or another ECU is refused.
+
+**Verify / repair copy** verifies the current buffer; when necessary it downloads a separately named checksummed BIN plus a checksum receipt. It does not replace the working buffer or original. The locally tested reference original itself did not pass all checksum checks; repair was tested on a separate copy. Passing 72 measured checks does not certify hardware behavior. See [checksum provenance](docs/architecture.md).
+
+## Tests
+
+```sh
+python3 -m unittest discover -s tests -v
+node tests/checksum.cjs
+node --check web/app.js
+node --check web/graph.js
+```
+
+Node is needed only for the JavaScript tests. No packages are installed. Synthetic fixtures are invented; no ECU firmware is distributed. Local optional validation accepts private input paths explicitly:
+
+```sh
+PYTHONPATH=. python3 tools/validate_private.py YOUR.xdf YOUR.bin
+node tools/validate_checksum.cjs YOUR-profile.json YOUR-original.bin
+python3 tools/audit_xdf.py YOUR.xdf
+```
+
+On Windows set `PYTHONPATH=.` before the first command. Reports in `docs/` contain aggregate results, not firmware bytes or private paths. See [validation](docs/validation.md), [supported XDF subset](docs/xdf-support.md), and [XDF failure investigation](docs/tunerpro-investigation.md).
+
+## Build and contribute
+
+The runnable source archive is the portable build. Run `python3 tools/package.py` to produce it in `dist/`; `.git` and private inputs are excluded. See [architecture and licensing](docs/architecture.md) and [CONTRIBUTING.md](CONTRIBUTING.md).

@@ -1,0 +1,9 @@
+// Explicit local inputs only. Never bundles a firmware or checksum profile.
+'use strict';
+const fs=require('node:fs'),assert=require('node:assert/strict'),crypto=require('node:crypto');require('../web/checksum.js');
+const [profilePath,binPath]=process.argv.slice(2);if(!profilePath||!binPath)throw Error('Usage: node tools/validate_checksum.cjs PROFILE ORIGINAL_BIN');
+const profile=JSON.parse(fs.readFileSync(profilePath)),seed=new Uint8Array(fs.readFileSync(binPath));const hash=b=>crypto.createHash('sha256').update(b).digest('hex');assert.equal(hash(seed),profile.base_sha256);
+const engine=ME75Checksum.create(profile,seed);const baseline=engine.verify(seed);const baselineRepair=engine.repair(seed);assert.equal(baselineRepair.after.ok,true);let repairs=0;
+for(const [a,z]of [profile.mutable[0],profile.mutable[Math.floor(profile.mutable.length/2)],profile.mutable.at(-1)]){for(const pos of new Set([a,z])){const bytes=seed.slice();bytes[pos]^=1;const fixed=engine.repair(bytes);assert.equal(fixed.after.ok,true);assert.equal(fixed.after.measured_checks,72);assert.equal(bytes[pos],seed[pos]^1);assert.deepEqual(engine.repair(fixed.bytes).bytes,fixed.bytes);const slots=profile.records.map(r=>[r.offset,r.offset+r.width-1]);for(let i=0;i<bytes.length;i++)if(bytes[i]!==fixed.bytes[i])assert(slots.some(([x,y])=>i>=x&&i<=y));repairs++;}}
+let guards=0;for(let pos=0;pos<seed.length&&guards<106;pos+=997){if(profile.mutable.some(([a,z])=>pos>=a&&pos<=z))continue;const bytes=seed.slice();bytes[pos]^=1;assert.throws(()=>engine.repair(bytes),/refused/);guards++;}
+assert.equal(hash(new Uint8Array(fs.readFileSync(binPath))),profile.base_sha256);console.log(JSON.stringify({status:'PASS',original_checksum_valid:baseline.ok,repairs,measured_checks:72,protected_byte_refusals:guards,idempotent:true,original_preserved:true,algorithm:'unchanged inherited ME7Sum-profile implementation',native_oracle_retested:false},null,2));

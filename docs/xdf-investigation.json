@@ -1,0 +1,25 @@
+{
+  "release": 37,
+  "bytes": 2408182,
+  "xml_well_formed": true,
+  "encoding": "UTF-8",
+  "version": "1.60",
+  "top_level_counts": {
+    "XDFHEADER": 1,
+    "XDFCONSTANT": 182,
+    "XDFTABLE": 634,
+    "XDFPATCH": 2,
+    "XDFFLAG": 54,
+    "XDFCHECKSUM": 1
+  },
+  "duplicate_top_level_ids": [],
+  "category_count": 127,
+  "category_index_formats": {
+    "hex": 90,
+    "decimal": 37
+  },
+  "longest_description_utf8_bytes": 3964,
+  "descriptions_over_1024_bytes": 728,
+  "native_tunerpro_tested": false,
+  "conclusion": "No native failure reproduction. File size alone is not an established cause. Mixed decimal/hex category indexes, long UTF-8 descriptions, plugin checksum and patch constructs require differential native testing."
+}

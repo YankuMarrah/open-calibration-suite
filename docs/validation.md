@@ -1,0 +1,11 @@
+# Validation record
+
+Tested on macOS with Python 3.9 and Node 24, using the real loopback web application in Chrome. Windows has a launch script and a CI matrix, but has not been run locally; remote CI has not yet run.
+
+- 11 Python tests pass: affine inversion/refusals, all supported signedness/endian/width storage paths, floats, masks preserving neighbors, atomic rollback, quantization, strides, base offsets, linked axes/overlapping updates, unsupported addressing refusals and HTTP open/edit/save/reopen/undo/redo/token rejection/malformed XML.
+- JavaScript checks pass: MD5 known-answer vector, synthetic word sum/inverse verification, original preservation, size refusal and protected-byte refusal. Frontend scripts pass Node syntax checks.
+- Private v37 validation: all 870 data objects parsed; all 1,605 editable storage fields and 29,158 cells roundtripped without byte changes. Each field was edited, reopened, undone, redone and restored. Original source BIN hash was unchanged. Parsing took about 33 ms and the complete local storage validation about 2.35 seconds. Timing is hardware-dependent. See `private-validation.json`.
+- Private compatible checksum profile: six calibration-boundary repairs passed all 72 measured checks, were idempotent and wrote only declared checksum destinations; 106 protected-byte changes were refused. Original was preserved. The unmodified reference BIN itself had checksum failures; repaired copies passed. No fresh native oracle invocation was performed; the prior independently validated algorithm was retained byte-identically. See `checksum-validation.json`.
+- Chrome UI: synthetic XDF/BIN opened; categories expanded; surface and curve panels coexisted; numeric keyboard edit, undo/redo, curve dragging, Shift-drag surface point editing, and surface rotation were observed. Modified state and original comparison updated. The UI save action was clicked, but browser download-event observation timed out; HTTP save/reopen is verified by automated tests. No private values appear in screenshots.
+
+Unsupported fields are reported separately from successful parsing. These tests establish storage behavior and local workflow, not verified legacy firmware semantics, native TunerPro compatibility, tuning safety or flashing readiness.

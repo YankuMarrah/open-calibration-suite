@@ -1,0 +1,14 @@
+{
+  "status": "PASS",
+  "definitions": 870,
+  "fields": 1605,
+  "readable_fields": 1605,
+  "cells_roundtripped": 29158,
+  "fields_edited_saved_reopened_undone_redone": 1605,
+  "raw_only_fields": 0,
+  "unreadable_fields": [],
+  "parse_ms": 32.88,
+  "total_seconds": 2.35,
+  "original_preserved": true,
+  "scope": "Local parser/storage tests; no firmware semantics or hardware certification"
+}

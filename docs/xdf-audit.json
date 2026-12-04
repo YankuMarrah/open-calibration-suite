@@ -1,0 +1,32 @@
+{
+  "bytes": 2408182,
+  "well_formed": true,
+  "version": "1.60",
+  "top_level_counts": {
+    "XDFHEADER": 1,
+    "XDFCONSTANT": 182,
+    "XDFTABLE": 634,
+    "XDFPATCH": 2,
+    "XDFFLAG": 54,
+    "XDFCHECKSUM": 1
+  },
+  "duplicate_ids": [],
+  "unresolved_category_references": [],
+  "storage_flags": {
+    "0x02": 334,
+    "default": 662,
+    "0x03": 22,
+    "0x06": 23,
+    "0x01": 11,
+    "0x04": 21,
+    "0x0": 649,
+    "0x2": 123,
+    "0x1": 60,
+    "0x4": 9,
+    "0x05": 1,
+    "0x07": 2,
+    "0x3": 3
+  },
+  "equations": 2084,
+  "native_tunerpro_tested": false
+}
