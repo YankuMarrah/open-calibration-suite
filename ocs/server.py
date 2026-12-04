@@ -24,7 +24,7 @@ def make_server(port=8765):
         def valid_host(self): return self.headers.get('Host')==f'127.0.0.1:{self.server.server_port}'
         def do_GET(self):
             if not self.valid_host(): return self.send({'error':'Invalid host'},403)
-            files={'/':('index.html','text/html'),'/app.js':('app.js','text/javascript'),'/style.css':('style.css','text/css'),'/checksum.js':('checksum.js','text/javascript'),'/graph.js':('graph.js','text/javascript')}
+            files={'/':('index.html','text/html'),'/app.js':('app.js','text/javascript'),'/style.css':('style.css','text/css'),'/checksum.js':('checksum.js','text/javascript'),'/graph.js':('graph.js','text/javascript'),'/appearance.js':('appearance.js','text/javascript')}
             if self.path not in files:return self.send({'error':'Not found'},404)
             name,kind=files[self.path]; data=(WEB/name).read_bytes()
             if name=='index.html':data=data.replace(b'__TOKEN__',token.encode())

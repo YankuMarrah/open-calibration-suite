@@ -9,3 +9,9 @@ Tested on macOS with Python 3.9 and Node 24, using the real loopback web applica
 - Chrome UI: synthetic XDF/BIN opened; categories expanded; surface and curve panels coexisted; numeric keyboard edit, undo/redo, curve dragging, Shift-drag surface point editing, and surface rotation were observed. Modified state and original comparison updated. The browser save dialog was completed to a local test folder. The downloaded 128-byte BIN was inspected: exactly the expected byte at offset 16 changed from 20 to 30 after the surface edit. HTTP save/reopen is also verified by automated tests. No private values appear in screenshots.
 
 Unsupported fields are reported separately from successful parsing. These tests establish storage behavior and local workflow, not verified legacy firmware semantics, native TunerPro compatibility, tuning safety or flashing readiness.
+
+## Version 0.2 appearance update
+
+The existing 11 Python tests and checksum tests still pass. New JavaScript behavior tests cover the classic default, switching/persisting themes, unavailable browser storage, preserving panel selections, menu command dispatch, stack layout and closing panels. All three frontend scripts pass syntax checks.
+
+Chrome on macOS was exercised through native controls: Classic Windows loaded by default; synthetic XDF/BIN opened; both surface and curve windows displayed; Modern Dark and Classic Windows were switched with the surface panel retained; maximize/restore state changed correctly; the Window menu opened and Tile was invoked. A screenshot of the actual classic interface is provided with the local delivery. No new native Windows execution was performed. Core parsing/editing/checksum behavior is unchanged.

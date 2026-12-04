@@ -2,7 +2,7 @@
 
 An offline, local-first binary calibration editor with an original desktop-style workbench: searchable categories, multiple parameter panels, editable tables and axes, switches, curve dragging, rotatable 3D surfaces, original comparisons, bulk selection, undo/redo, edit receipts and separate BIN downloads.
 
-**MVP 0.1.** This is an independent implementation, unaffiliated with TunerPro. Definition storage support does not establish correct firmware semantics, safe settings, or flash readiness. No ECU flashing is implemented.
+**MVP 0.2.** This is an independent implementation, unaffiliated with TunerPro. Definition storage support does not establish correct firmware semantics, safe settings, or flash readiness. No ECU flashing is implemented.
 
 ## Run
 
@@ -15,6 +15,12 @@ python3 -m ocs.server
 On Windows use `py -3` instead of `python3`. The browser opens a loopback-only local app. No network connection, npm, paid API, or third-party Python package is required. Select `examples/demo.xdf` and `examples/demo.bin`, then **Load workspace** to try the synthetic sample. Open your own XDF and BIN the same way. Files stay in memory on your computer; closing the server discards the session.
 
 An optional native window is available with `pip install pywebview` followed by `python3 -m ocs.server --desktop`. This shell is untested in this release; browser mode is the tested delivery. Windows execution and native installer signing are not yet tested. No precompiled native executables are included.
+
+## Appearance
+
+Choose **Appearance → Classic Windows** in the top right, or **View → Classic Windows** in the menu. This is the default for a new browser profile. It uses light gray beveled controls, blue title bars, a compact parameter tree with type icons, dense numeric grids, and white graphs with blue lines/red points. **Modern Dark** remains available. The choice is remembered locally when browser storage is available; switching modes preserves edits and history.
+
+File/Edit/Tools menus use the same operations as the toolbar. Window offers tile/stack and close-all controls. Each parameter panel can be resized or maximized/restored. This is an original theme inspired by familiar Windows calibration tools, not a pixel-identical TunerPro copy or a native Windows executable.
 
 ## Workflow
 
@@ -36,6 +42,7 @@ The inherited ME7 SW0003 engine is optional and unchanged. It is **not universal
 ```sh
 python3 -m unittest discover -s tests -v
 node tests/checksum.cjs
+node tests/appearance.cjs
 node --check web/app.js
 node --check web/graph.js
 ```

@@ -18,6 +18,8 @@ jobs:
           node-version: '22'
       - run: python -m unittest discover -s tests -v
       - run: node tests/checksum.cjs
+      - run: node tests/appearance.cjs
+      - run: node --check web/appearance.js
       - run: node --check web/app.js
       - run: node --check web/graph.js
       - run: python tools/source_check.py
