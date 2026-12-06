@@ -7,7 +7,7 @@ const TableTools={
     return out;
   },
   paste(text,field,anchor,mode='converted'){
-    const rows=String(text).trim().split(/\r?\n/).map(line=>line.trim().split(/[\t,; ]+/));
+    const rows=String(text).replace(/\r\n/g,'\n').replace(/\n+$/,'').split('\n').map(line=>{const separator=line.includes('\t')?'\t':line.includes(',')?',':line.includes(';')?';':null;return separator?line.split(separator).map(v=>v.trim()):line.trim().split(/\s+/);});
     if(!rows.length||!rows[0].length||rows.some(row=>row.length!==rows[0].length))throw Error('Paste a rectangular numeric grid');
     const row0=Math.floor(anchor/field.cols),col0=anchor%field.cols;
     if(row0+rows.length>field.rows||col0+rows[0].length>field.cols)throw Error('Pasted grid exceeds this field');

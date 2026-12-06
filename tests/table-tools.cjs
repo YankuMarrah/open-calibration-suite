@@ -10,3 +10,6 @@ assert.throws(()=>tools.paste('Infinity',field,0),/finite/);
 assert.equal(tools.tsv(pasted.map(c=>({...c,current:c.value})),4),'1\t2\n3\t4');
 assert.throws(()=>tools.tsv([{index:0,current:1},{index:2,current:2}],4),/rectangle/);
 console.log('PASS: rectangular selection, reverse selection, TSV copy, paste offsets and bounds/nonfinite/ragged refusal');
+assert.throws(()=>tools.paste('1\t\t2',field,0),/finite|exceeds/);
+assert.throws(()=>tools.paste('1, ,2',field,0),/finite|exceeds/);
+assert.throws(()=>tools.paste('1\t',field,0),/finite/);

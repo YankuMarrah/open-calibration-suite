@@ -1,6 +1,7 @@
 """Loopback-only, token-protected, memory-only HTTP application."""
 import argparse
 import errno
+import hashlib
 import base64
 import json
 import secrets
@@ -27,7 +28,7 @@ def make_server(port=8765):
         def do_GET(self):
             if not self.valid_host(): return self.send({'error':'Invalid host'},403)
             if self.path=='/api/info':return self.send({'version':__version__,'editor':'local','ready':True})
-            files={'/':('index.html','text/html'),'/app.js':('app.js','text/javascript'),'/style.css':('style.css','text/css'),'/checksum.js':('checksum.js','text/javascript'),'/graph.js':('graph.js','text/javascript'),'/appearance.js':('appearance.js','text/javascript'),'/file-workflow.js':('file-workflow.js','text/javascript'),'/window-manager.js':('window-manager.js','text/javascript'),'/table-tools.js':('table-tools.js','text/javascript')}
+            files={'/':('index.html','text/html'),'/app.js':('app.js','text/javascript'),'/style.css':('style.css','text/css'),'/checksum.js':('checksum.js','text/javascript'),'/graph.js':('graph.js','text/javascript'),'/appearance.js':('appearance.js','text/javascript'),'/file-workflow.js':('file-workflow.js','text/javascript'),'/window-manager.js':('window-manager.js','text/javascript'),'/table-tools.js':('table-tools.js','text/javascript'),'/table-toolbox.js':('table-toolbox.js','text/javascript')}
             if self.path not in files:return self.send({'error':'Not found'},404)
             name,kind=files[self.path]; data=(WEB/name).read_bytes()
             if name=='index.html':data=data.replace(b'__TOKEN__',token.encode())
@@ -42,12 +43,12 @@ def make_server(port=8765):
                 data=json.loads(self.rfile.read(size))
                 with self.server.lock:
                     if self.path=='/api/close':
-                        self.server.editor=None;self.server.comparison=None;result={'closed':True}
+                        self.server.editor=None;self.server.comparison=None;self.server.preview=None;result={'closed':True}
                     elif self.path=='/api/open':
                         definition=Definition(base64.b64decode(data['xdf'],validate=True)); binary=base64.b64decode(data['bin'],validate=True)
                         if not 0<len(binary)<=16*1024*1024:raise ValueError('BIN size must be 1 byte to 16 MiB')
                         editor=Editor(definition,binary,Path(data.get('name','input.bin')).name)
-                        self.server.editor=editor;self.server.comparison=None;result=definition.summary()
+                        self.server.editor=editor;self.server.comparison=None;self.server.preview=None;result=definition.summary()
                     else:
                         e=self.server.editor
                         if e is None:raise ValueError('Open XDF and BIN first')
@@ -74,6 +75,23 @@ def make_server(port=8765):
                             if start<0 or start>=len(e.working):raise ValueError('Address outside BIN')
                             end=min(len(e.working),start+count)
                             result={'address':start,'original':list(e.original[start:end]),'working':list(e.working[start:end]),'size':len(e.working)}
+                        elif self.path=='/api/preview':
+                            changes=data['changes'];candidate=Editor(e.definition,e.working);candidate.edit(changes)
+                            keys={change['key'] for change in changes}
+                            before={key:e.read(key) for key in keys};after={key:candidate.read(key) for key in keys}
+                            preview_token=secrets.token_urlsafe(24)
+                            self.server.preview={'token':preview_token,'baseline':hashlib.sha256(e.working).hexdigest(),'changes':changes}
+                            cells=[]
+                            for change in changes[:200]:
+                                key=change['key'];index=change['index'];mode=change.get('mode','converted');source=before[key];target=after[key]
+                                raw_mode=mode=='raw' and not source['mask'];vector='raw' if raw_mode else 'values'
+                                cells.append({'key':key,'index':index,'before':source[vector][index],'requested':change['value'],'stored':target[vector][index]})
+                            result={'token':preview_token,'cells':cells,'cell_count':len(changes),'changed_bytes':len(candidate.dirty),'truncated':len(changes)>len(cells),'working_unchanged':True}
+                        elif self.path=='/api/apply-preview':
+                            preview=self.server.preview
+                            if preview is None or not secrets.compare_digest(str(data.get('token','')),preview['token']):raise ValueError('Preview expired. Create another preview.')
+                            if hashlib.sha256(e.working).hexdigest()!=preview['baseline']:raise ValueError('Workspace changed after this preview. Preview again before applying.')
+                            result=e.edit(preview['changes']);self.server.preview=None
                         elif self.path=='/api/edit':result=e.edit(data['changes'])
                         elif self.path=='/api/undo':e.undo();result=e.receipt()
                         elif self.path=='/api/redo':e.redo();result=e.receipt()
@@ -82,7 +100,7 @@ def make_server(port=8765):
                         else:raise ValueError('Unknown endpoint')
                 self.send(result)
             except (ValueError,KeyError,TypeError,OverflowError,RecursionError, ET.ParseError) as error:self.send({'error':str(error)},400)
-    server=ThreadingHTTPServer(('127.0.0.1',port),Handler); server.editor=None; server.comparison=None; server.lock=threading.RLock()
+    server=ThreadingHTTPServer(('127.0.0.1',port),Handler); server.editor=None; server.comparison=None; server.preview=None; server.lock=threading.RLock()
     return server
 
 def make_available_server(port, attempts=20):

@@ -1,4 +1,4 @@
-# Desktop feature coverage: 0.4
+# Desktop feature coverage: 0.5
 
 The aim is a familiar Windows calibration workflow implemented with original code and assets. This is a measured first feature batch, not a claim of complete TunerPro parity or identical behavior. TunerPro's current site and older WebHelp describe different generations; the old help is useful for conventions, but not authoritative for every current menu or default.
 
@@ -8,8 +8,8 @@ References reviewed: [official feature overview](https://tunerpro.net/), [interf
 |---|---|---|
 | Editor windows | Shape-based opening size; separate geometry per parameter; title dragging; eight resize handles; active/inactive title; minimize/maximize/restore; double-click title; close | Native docking, detach-to-monitor, native OS window snapping |
 | Layout | Tile, cascade, activate next, restore/close all, named open-window list; local geometry memory | Export/import full workspace layouts; auto-reopen selected files requires an explicit user file access design |
-| Menus | File, Edit, XDF, View, Compare, Tools, Window, Help; keyboard focus; context-dependent command states | User-customizable shortcuts and toolbars; deeper context menus |
-| Grids | Click/extended/rectangular selection; set/add/scale; copy/paste grid; original revert; original values; cell colors; reverse display rows/columns | Interpolation, smoothing, table-specific cell math dialogs, decimal/hex editing display options |
+| Menus | File, Edit, XDF, View, Compare, Tools, Window, Help; keyboard focus; context-dependent command states | User-customizable shortcuts and toolbars; custom context-menu configuration |
+| Grids | Click/extended/rectangular/row/column selection; keyboard navigation; right-click actions; direct clipboard; previewed arithmetic, interpolation and smoothing; original revert; original values; cell colors; reversed display | Physical-axis-spaced interpolation; decimal/hex editing display options |
 | Graphs | Shared editor data; table/graph switch; curve drag; surface rotation/point move | More graph projection, camera, smoothing and coloring controls |
 | Comparison | One external same-size BIN; per-cell compare and delta; bounded byte-difference list | Multiple comparison BIN slots, overlay curves, binary stacking and richer diff navigation |
 | Definition tools | Generic supported XDF parsing; preserved descriptions/qualifications; information dialog; item-summary CSV | XDF authoring, categories/axes/math editing and lossless writeback with unknown-construct preservation |
@@ -17,4 +17,4 @@ References reviewed: [official feature overview](https://tunerpro.net/), [interf
 | Preferences | Themes, original values, cell colors, reverse display order, geometry persistence | Dedicated full preferences dialog and portable preferences export |
 | Acquisition and hardware | No implementation in this batch | ADX logging, dashboards, histograms, emulation and programming are separate projects; flashing remains outside scope |
 
-Next priorities: improve grid navigation and context menus; implement interpolation with explicit preview and undo; add multiple comparison slots and overlays; then design XDF authoring around a lossless document model. Native Windows packaging/testing and docking need their own acceptance work. Hardware operations must not be implied by a familiar menu layout.
+Next priorities: multiple comparison slots and graph overlays; portable workspace layouts; then XDF authoring around a lossless document model. Native Windows packaging/testing and docking need their own acceptance work. Hardware operations must not be implied by a familiar menu layout.

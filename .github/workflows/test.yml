@@ -22,6 +22,7 @@ jobs:
       - run: node tests/file-workflow.cjs
       - run: node tests/windows.cjs
       - run: node tests/table-tools.cjs
+      - run: node tests/table-toolbox.cjs
       - run: node tests/startup.cjs
       - run: node --check web/window-manager.js
       - run: node --check web/table-tools.js

@@ -19,11 +19,32 @@ class ServerTests(unittest.TestCase):
 
     def test_current_assets_and_version(self):
         with urllib.request.urlopen(self.url+'/api/info') as r:
-            info=json.load(r);self.assertEqual(info['version'],'0.4.0');self.assertTrue(info['ready'])
-        for name in ['file-workflow.js','appearance.js','app.js','graph.js','window-manager.js','table-tools.js']:
+            info=json.load(r);self.assertEqual(info['version'],'0.5.0');self.assertTrue(info['ready'])
+        for name in ['file-workflow.js','appearance.js','app.js','graph.js','window-manager.js','table-tools.js','table-toolbox.js']:
             with urllib.request.urlopen(self.url+'/'+name) as r:self.assertEqual(r.status,200)
         self.assertIn('id="workspace-files"',self.html)
         self.assertIn('id="load-error"',self.html)
+
+    def test_preview_apply_undo_and_stale_refusal(self):
+        files={k:base64.b64encode((ROOT/'examples'/('demo.'+ext)).read_bytes()).decode() for k,ext in [('xdf','xdf'),('bin','bin')]}
+        definition=self.post('open',files);key=definition['items'][1]['fields'][0]['key']
+        original=self.post('save',{})['bin']
+        changes=[{'key':key,'index':0,'value':2.1},{'key':key,'index':1,'value':3}]
+        preview=self.post('preview',{'changes':changes})
+        self.assertTrue(preview['working_unchanged']);self.assertEqual(preview['cells'][0]['stored'],2)
+        self.assertEqual(self.post('save',{})['bin'],original)
+        self.post('apply-preview',{'token':preview['token']});self.assertEqual(self.post('read',{'key':key})['values'][:2],[2,3])
+        self.post('undo',{});self.assertEqual(self.post('save',{})['bin'],original)
+        with self.assertRaises(urllib.error.HTTPError):self.post('apply-preview',{'token':preview['token']})
+        preview=self.post('preview',{'changes':changes})
+        self.post('edit',{'changes':[{'key':key,'index':3,'value':5}]})
+        current=self.post('save',{})['bin']
+        with self.assertRaises(urllib.error.HTTPError):self.post('apply-preview',{'token':preview['token']})
+        self.assertEqual(self.post('save',{})['bin'],current)
+        with self.assertRaises(urllib.error.HTTPError):self.post('preview',{'changes':[{'key':key,'index':0,'value':999999}]})
+        self.assertEqual(self.post('save',{})['bin'],current)
+        self.post('open',files)
+        with self.assertRaises(urllib.error.HTTPError):self.post('apply-preview',{'token':preview['token']})
 
     def test_compare_diff_hex_and_close(self):
         files={k:base64.b64encode((ROOT/'examples'/('demo.'+ext)).read_bytes()).decode() for k,ext in [('xdf','xdf'),('bin','bin')]}

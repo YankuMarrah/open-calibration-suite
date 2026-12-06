@@ -4,7 +4,7 @@ let definition=null, original=null, profile=null, changed=0, panels=new Map(), b
 const windows=createWindowManager({host:$('panels'),panels,render:()=>safeRun(refresh),onActive:()=>updateCommandStates()});
 const preferences={originals:true,heatmap:false,reverseRows:false,reverseColumns:false};
 const status=text=>$('status').textContent=text;
-function safeRun(fn){busy=busy.then(fn).catch(e=>{status('Error · '+e.message);});return busy;}
+function safeRun(fn){busy=busy.then(fn).catch(e=>{status('Error · '+e.message);if($('tool-dialog')?.open){$('tool-error').textContent=e.message;$('tool-error').hidden=false;}});return busy;}
 async function api(path,data={}){
  let r;
  try{r=await fetch('/api/'+path,{method:'POST',headers:{'Content-Type':'application/json','X-OCS-Token':token},body:JSON.stringify(data)});}
@@ -52,6 +52,7 @@ async function renderPanel(p){
  desc.append(el('summary','Description / confidence / FR modules'),el('div',p.item.description));
  const tools=el('div',undefined,'tools'),value=el('input');value.type='number';value.step='any';value.placeholder='Value';value.setAttribute('aria-label','Bulk edit value');tools.append(value);
  const graphButton=el('button',p.showGraph?'Show table':'Show graph');graphButton.onclick=()=>{p.showGraph=!p.showGraph;safeRun(()=>renderPanel(p));};tools.append(graphButton);
+ const toolboxButton=el('button','Table toolbox…');toolboxButton.onclick=()=>{windows.activate(p);$('table-toolbox').click();};tools.append(toolboxButton);
  p.fields.clear();
  for(const [name,op]of [['Set selected','set'],['Add to selected','add'],['Scale selected','scale']]){const b=el('button',name);b.onclick=()=>safeRun(async()=>{if(!p.selected.size)throw Error('Select cells with Ctrl/Cmd-click first');if(!value.value.trim())throw Error('Enter a bulk value');const changes=[];for(const {key,index,current,mode}of p.selected.values())changes.push({key,index,value:op==='set'?Number(value.value):op==='add'?current+Number(value.value):current*Number(value.value),mode});p.selected.clear();await commit(changes);});tools.append(b);}tools.append(el('small','Ctrl/Cmd-click cells to select · graph drag edits · Shift-drag surface point'));
  const nodes=[head,meta,desc,tools];for(const warning of p.item.warnings)nodes.push(el('div',warning,'error'));
@@ -63,8 +64,8 @@ async function renderPanel(p){
  p.fields.set(f.key,{...f,mode:rawMode?'raw':'converted'});
  const values=rawMode&&!f.mask?f.raw:f.values;
  for(const entry of p.selected.values())if(entry.key===f.key){entry.current=values[entry.index];entry.mode=rawMode?'raw':'converted';}
- const table=el('table'),thead=el('tr');thead.append(el('th',f.role));const colOrder=Array.from({length:f.cols},(_,i)=>i);if(preferences.reverseColumns)colOrder.reverse();for(const c of colOrder)thead.append(el('th',String(c)));table.append(thead);
- const rowOrder=Array.from({length:f.rows},(_,i)=>i);if(preferences.reverseRows)rowOrder.reverse();const low=Math.min(...values),high=Math.max(...values);for(const r of rowOrder){const tr=el('tr');tr.append(el('th',String(r)));for(const c of colOrder){const index=r*f.cols+c,td=el('td'),input=el('input');input.type='number';input.step='any';input.value=String(Number(values[index].toPrecision(9)));input.disabled=f.disabled;input.setAttribute('aria-label',`${p.item.title} ${f.role} row ${r} column ${c}`);const selectionKey=f.key+':'+index;if(f.values[index]!==f.originals[index])input.classList.add('modified');if(p.selected.has(selectionKey))input.classList.add('selected');if(preferences.heatmap){const fraction=(values[index]-low)/(high-low||1);input.style.backgroundColor=`hsl(${220-fraction*220} 65% 85%)`;input.style.color='#111';}
+ const table=el('table'),thead=el('tr'),allHeader=el('th',f.role);allHeader.tabIndex=0;allHeader.title='Select this entire field';const selectIndices=indices=>{p.selected.clear();for(const i of indices)p.selected.set(f.key+':'+i,{key:f.key,index:i,current:values[i],mode:rawMode?'raw':'converted'});p.anchor={key:f.key,index:indices[0]};for(const cell of p.node.querySelectorAll('[data-cell]'))cell.classList.toggle('selected',p.selected.has(cell.dataset.cell));updateCommandStates();};allHeader.onclick=()=>selectIndices(Array.from({length:f.rows*f.cols},(_,i)=>i));thead.append(allHeader);const colOrder=Array.from({length:f.cols},(_,i)=>i);if(preferences.reverseColumns)colOrder.reverse();for(const c of colOrder){const header=el('th',String(c));header.title='Select column '+c;header.tabIndex=0;header.onclick=()=>selectIndices(Array.from({length:f.rows},(_,r)=>r*f.cols+c));thead.append(header);}table.append(thead);
+ const rowOrder=Array.from({length:f.rows},(_,i)=>i);if(preferences.reverseRows)rowOrder.reverse();const low=Math.min(...values),high=Math.max(...values);for(const r of rowOrder){const tr=el('tr');const rowHeader=el('th',String(r));rowHeader.title='Select row '+r;rowHeader.tabIndex=0;rowHeader.onclick=()=>selectIndices(Array.from({length:f.cols},(_,c)=>r*f.cols+c));tr.append(rowHeader);for(const c of colOrder){const index=r*f.cols+c,td=el('td'),input=el('input');input.type='number';input.step='any';input.value=String(Number(values[index].toPrecision(9)));input.disabled=f.disabled;input.setAttribute('aria-label',`${p.item.title} ${f.role} row ${r} column ${c}`);const selectionKey=f.key+':'+index;if(f.values[index]!==f.originals[index])input.classList.add('modified');if(p.selected.has(selectionKey))input.classList.add('selected');if(preferences.heatmap){const fraction=(values[index]-low)/(high-low||1);input.style.backgroundColor=`hsl(${220-fraction*220} 65% 85%)`;input.style.color='#111';}
  input.onclick=e=>{
   if(e.shiftKey&&p.anchor?.key===f.key){
    if(!e.ctrlKey&&!e.metaKey)p.selected.clear();
@@ -79,10 +80,27 @@ async function renderPanel(p){
   updateCommandStates();status(`${p.item.title} · ${p.selected.size} selected · file 0x${(f.address).toString(16)} · ${f.units||'unitless'}`);
  };
  input.dataset.cell=selectionKey;
+ input.oncontextmenu=event=>{event.preventDefault();windows.activate(p);if(!p.selected.has(selectionKey))input.onclick({});openCellContextMenu(event.clientX,event.clientY);};
+ input.onkeydown=event=>{
+  if(event.key==='F2'){event.preventDefault();input.select();return;}
+  if(event.altKey||event.ctrlKey||event.metaKey||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End','Enter'].includes(event.key))return;
+  event.preventDefault();const next=TableToolbox.navigate(index,event.key,f.rows,f.cols,preferences.reverseRows,preferences.reverseColumns);
+  const target=[...p.node.querySelectorAll('[data-cell]')].find(cell=>cell.dataset.cell===f.key+':'+next);
+  if(target){p.pendingFocus={key:f.key,index:next};target.onclick({shiftKey:event.shiftKey});target.focus();target.select();}
+ };
+ input.oncopy=event=>{
+  if(!p.selected.has(selectionKey)||!event.clipboardData)return;
+  try{const entries=[...p.selected.values()];if(entries.some(e=>e.key!==f.key))throw Error('Select a single field');event.clipboardData.setData('text/plain',TableTools.tsv(entries,f.cols));event.preventDefault();status('Copied '+entries.length+' cells');}catch(error){event.preventDefault();status('Copy refused · '+error.message);}
+ };
+ input.onpaste=event=>{
+  if(!event.clipboardData)return;event.preventDefault();const text=event.clipboardData.getData('text/plain');
+  safeRun(async()=>{const latest=p.fields.get(f.key),indices=[...p.selected.values()].filter(e=>e.key===f.key).map(e=>e.index),anchor=indices.length?Math.min(...indices):index;await previewChanges('Paste table cells',TableTools.paste(text,latest,anchor,latest.mode));});
+ };
+
  input.onchange=()=>safeRun(async()=>{if(!input.value.trim())throw Error('Enter a value');try{await commit([{key:f.key,index,value:Number(input.value),mode:rawMode?'raw':'converted'}]);}catch(e){await refresh();throw e;}});td.append(input);if(f.comparison){const cmp=rawMode?f.comparison.raw[index]:f.comparison.values[index];td.append(el('small','cmp '+Number(cmp.toPrecision(7))+' · Δ '+Number((values[index]-cmp).toPrecision(7))));}if(preferences.originals)td.append(el('small','was '+Number(f.originals[index].toPrecision(7))));tr.append(td);}table.append(tr);}table.hidden=p.showGraph&&f.role==='z';area.append(table);
  if(p.showGraph&&f.rows*f.cols>1&& !['x','y'].includes(f.role)){const canvas=el('canvas');canvas.width=600;canvas.height=250;canvas.setAttribute('aria-label',f.rows>1&&f.cols>1?'Rotatable 3D surface; Shift-drag a point to edit':'Draggable 2D curve');area.append(canvas);graph(canvas,f,values,p,rawMode,{safeRun,commit,refresh});}
  }
- const content=el('div',undefined,'editor-content');content.append(...nodes.slice(1));p.node.replaceChildren(head,content);windows.bind(p,head);updateCommandStates();
+ const content=el('div',undefined,'editor-content');content.append(...nodes.slice(1));p.node.replaceChildren(head,content);windows.bind(p,head);updateCommandStates();if(p.pendingFocus){const desired=p.pendingFocus;p.pendingFocus=null;const target=[...p.node.querySelectorAll('[data-cell]')].find(cell=>cell.dataset.cell===desired.key+':'+desired.index);if(target){target.focus();target.select();}}
 }
 for(const action of ['undo','redo'])$(action).onclick=()=>safeRun(async()=>{report(await api(action));await refresh();});
 $('save').onclick=()=>safeRun(async()=>{const r=await api('save');download(unbase64(r.bin),r.name);report(r.receipt);});
@@ -96,7 +114,7 @@ initializeAppearance({safeRun,refresh,panels,windows});
 initializeWorkbenchMenus();
 
 function showTool(title,nodes){
- $('tool-title').textContent=title;$('tool-body').replaceChildren(...nodes);
+ $('tool-error').hidden=true;$('tool-title').textContent=title;$('tool-body').replaceChildren(...nodes);
  if(!$('tool-dialog').open)$('tool-dialog').showModal();
 }
 function activeSelection(){
@@ -108,6 +126,13 @@ function activeSelection(){
 function initializeWorkbenchMenus(){
  const action=(id,fn)=>$(id).onclick=()=>safeRun(fn);
  action('find-parameter',async()=>$('search').focus());
+ action('table-toolbox',async()=>showTableToolbox());
+ for(const [id,operation]of [['interpolate-x','interpolate-x'],['interpolate-y','interpolate-y'],['interpolate-xy','interpolate-xy'],['smooth-cells','smooth']])action(id,async()=>{const {entries,field}=activeSelection();await previewChanges(operation==='smooth'?'Smooth selection (strength 0.5)':operation,TableToolbox.transform(field,entries,operation,0.5));});
+ for(const [id,axis]of [['select-row','row'],['select-column','column']])action(id,async()=>{
+  const {panel,field,entries}=activeSelection(),index=panel.anchor?.key===field.key?panel.anchor.index:entries[0].index,r=Math.floor(index/field.cols),c=index%field.cols;
+  const indices=axis==='row'?Array.from({length:field.cols},(_,i)=>r*field.cols+i):Array.from({length:field.rows},(_,i)=>i*field.cols+c);
+  panel.selected.clear();const values=TableToolbox.values(field);for(const i of indices)panel.selected.set(field.key+':'+i,{key:field.key,index:i,current:values[i],mode:field.mode});await renderPanel(panel);
+ });
  action('toggle-graph',async()=>{const p=windows.activePanel();if(!p)throw Error('Open a parameter editor first');p.showGraph=!p.showGraph;await renderPanel(p);});
  action('select-all-cells',async()=>{
   const p=windows.activePanel();if(!p)throw Error('Open an editor first');
@@ -121,7 +146,7 @@ function initializeWorkbenchMenus(){
  });
  action('paste-cells',async()=>{
   const {entries,field}=activeSelection(),anchor=Math.min(...entries.map(e=>e.index)),box=el('textarea'),apply=el('button','Apply pasted grid');box.setAttribute('aria-label','Paste numeric grid');
-  apply.onclick=()=>safeRun(async()=>{const changes=TableTools.paste(box.value,field,anchor,field.mode);await commit(changes);$('tool-dialog').close();});
+  apply.onclick=()=>safeRun(async()=>{const changes=TableTools.paste(box.value,field,anchor,field.mode);await previewChanges('Paste table cells',changes);});
   showTool('Paste table cells',[el('p','Paste a rectangular numeric grid here. It starts at the top-left selected cell and applies as one undoable transaction.'),box,apply]);box.focus();
  });
  action('revert-cells',async()=>{const {entries,field}=activeSelection();const changes=entries.map(e=>({key:e.key,index:e.index,value:field.originals[e.index],mode:'converted'}));if(field.rawOnly)throw Error('Raw-only fields cannot use converted revert');await commit(changes);});
@@ -176,7 +201,35 @@ function updateCommandStates(){
  const loaded=!!definition,panel=windows.activePanel(),selected=!!panel?.selected.size;
  for(const id of ['save','receipt','checksum','compare-file','close-workspace','definition-info','item-summary','clear-comparison','difference-list','hex-viewer'])$(id).disabled=!loaded;
  for(const id of ['toggle-graph','select-all-cells'])$(id).disabled=!panel;
- for(const id of ['copy-cells','paste-cells','revert-cells'])$(id).disabled=!selected;
+ for(const id of ['copy-cells','paste-cells','revert-cells','select-row','select-column','table-toolbox','interpolate-x','interpolate-y','interpolate-xy','smooth-cells'])$(id).disabled=!selected;
  for(const button of document.querySelectorAll('[data-command]')){const target=$(button.dataset.command);button.disabled=target.disabled;}
 }
 updateCommandStates();
+
+async function previewChanges(title,changes){
+ const result=await api('preview',{changes});
+ const summary=el('p',result.cell_count+' selected cells · '+result.changed_bytes+' bytes would change. Nothing has been applied.');
+ const table=el('table'),header=el('tr');for(const label of ['Cell','Before','Requested','Stored after rounding'])header.append(el('th',label));table.append(header);
+ for(const cell of result.cells){const row=el('tr');for(const value of [cell.index,cell.before,cell.requested,cell.stored])row.append(el('td',String(value)));table.append(row);}
+ const apply=el('button','Apply as one undoable edit');apply.disabled=result.changed_bytes===0;
+ apply.onclick=()=>safeRun(async()=>{const receipt=await api('apply-preview',{token:result.token});report(receipt);await refresh();$('tool-dialog').close();});
+ showTool('Preview: '+title,[summary,el('p','Stored values include representation rounding. No safe tuning range is implied. If the workspace changes, this preview must be regenerated.'),table,...(result.truncated?[el('p','First 200 cells shown; all selected cells are validated.')]:[]),apply]);
+}
+function showTableToolbox(){
+ const {entries,field}=activeSelection(),operation=el('select'),operand=el('input'),preview=el('button','Preview operation');
+ operation.setAttribute('aria-label','Table operation');operand.type='number';operand.step='any';operand.value='1';operand.setAttribute('aria-label','Operation amount or smoothing strength');
+ const options=[['add','Add / offset'],['set','Set value'],['multiply','Multiply'],['divide','Divide'],['percent','Percentage change'],['interpolate-x','Interpolate X (columns)'],['interpolate-y','Interpolate Y (rows)'],['interpolate-xy','Bilinear X/Y interpolation'],['smooth','Smooth interior (strength 0–1)'],['copy-compare','Copy values from comparison']];
+ for(const [value,label]of options){const option=el('option',label);option.value=value;operation.append(option);}
+ operation.onchange=()=>{const op=operation.value;operand.disabled=op.startsWith('interpolate')||op==='copy-compare';if(op==='smooth')operand.value='0.5';};
+ preview.onclick=()=>safeRun(async()=>{if(!operand.disabled&&!operand.value.trim())throw Error('Enter an amount');await previewChanges(options.find(x=>x[0]===operation.value)[1],TableToolbox.transform(field,entries,operation.value,Number(operand.value)));});
+ showTool('Table toolbox',[el('p',entries.length+' selected cells · '+field.role+' · '+field.mode+' values'),operation,operand,el('p','Interpolation uses equally spaced grid positions, not physical axis spacing. Smoothing uses a 3×3 snapshot average and preserves the selection boundary. Preview before applying.'),preview]);
+}
+function openCellContextMenu(x,y){
+ document.getElementById('cell-context-menu')?.remove();const menu=el('div',undefined,'cell-context-menu');menu.id='cell-context-menu';menu.setAttribute('role','menu');
+ for(const [label,id]of [['Table toolbox…','table-toolbox'],['Select entire field','select-all-cells'],['Select row','select-row'],['Select column','select-column'],['Copy selected cells…','copy-cells'],['Paste grid…','paste-cells'],['Interpolate X…','interpolate-x'],['Interpolate Y…','interpolate-y'],['Smooth selection…','smooth-cells'],['Revert to original','revert-cells']]){
+  const button=el('button',label);button.setAttribute('role','menuitem');button.disabled=$(id).disabled;button.onclick=()=>{menu.remove();$(id).click();};menu.append(button);
+ }
+ document.body.append(menu);menu.style.left=Math.max(0,Math.min(x,window.innerWidth-menu.offsetWidth-5))+'px';menu.style.top=Math.max(0,Math.min(y,window.innerHeight-menu.offsetHeight-5))+'px';
+ menu.querySelector('button')?.focus();const dismiss=event=>{if(!menu.contains(event.target)){menu.remove();document.removeEventListener('pointerdown',dismiss);}};document.addEventListener('pointerdown',dismiss);
+ menu.onkeydown=event=>{const buttons=[...menu.querySelectorAll('button:not(:disabled)')],index=buttons.indexOf(document.activeElement);if(event.key==='Escape'){menu.remove();return;}if(event.key==='ArrowDown'||event.key==='ArrowUp'){event.preventDefault();buttons[(index+(event.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length]?.focus();}};
+}

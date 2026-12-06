@@ -2,7 +2,7 @@
 
 An offline, local-first binary calibration editor with an original desktop-style workbench: searchable categories, multiple parameter panels, editable tables and axes, switches, curve dragging, rotatable 3D surfaces, original comparisons, bulk selection, undo/redo, edit receipts and separate BIN downloads.
 
-**Local editor 0.4.** This is an independent implementation, unaffiliated with TunerPro. Definition storage support does not establish correct firmware semantics, safe settings, or flash readiness. No ECU flashing is implemented.
+**Local editor 0.5.** This is an independent implementation, unaffiliated with TunerPro. Definition storage support does not establish correct firmware semantics, safe settings, or flash readiness. No ECU flashing is implemented.
 
 Classic Windows is the main interface we are continuing to develop. The application opens user-selected XDF and BIN files; no demo is loaded automatically. `examples/` contains optional invented fixtures for trying the controls.
 
@@ -38,7 +38,8 @@ File/Edit/Tools menus use the same operations as the toolbar. Each parameter ope
 ## Desktop menus and editor tools
 
 - **File:** open/reload XDF/BIN, separate save, receipt and close workspace.
-- **Edit:** undo/redo, select all active body cells, copy selected numeric grid, paste a rectangular grid, revert selected cells to the opened original. Copy and paste dialogs use the normal text clipboard and validate the entire grid before committing one undoable transaction.
+- **Edit:** undo/redo; whole-field, row and column selection; copy/paste grid; original revert; table toolbox for set/add/multiply/divide/percentage changes, X/Y/bilinear interpolation, interior smoothing and copying comparison values. Toolbox and paste operations preview requested and rounded stored values without changing bytes, then apply as one undoable transaction. Stale previews are refused. Interpolation uses grid positions rather than physical axis spacing; smoothing preserves selection edges.
+- **Grid controls:** click row/column headings to select; use arrows, Enter, Home/End to navigate and Shift to extend a rectangle. F2 selects the number for typing. Right-click opens cell actions. Ctrl/Cmd+C and V use the normal clipboard while a grid cell has focus; dialog-based copy/paste remains available.
 - **XDF:** choose definition, inspect definition information and unsupported constructs, export an item-summary CSV. Definition authoring/writeback remains future work.
 - **View:** themes, parameter search, table/graph switch, original values, cell colors, reverse display rows or columns. Reversing display never changes stored addressing.
 - **Compare:** one external BIN of the same size, per-cell comparison and working-minus-comparison differences, and a byte-difference list (first 2,000 rows with the full count). Without an external BIN, the list compares against the opened original. The comparison cannot write working bytes.
@@ -65,6 +66,7 @@ node tests/appearance.cjs
 node tests/file-workflow.cjs
 node tests/windows.cjs
 node tests/table-tools.cjs
+node tests/table-toolbox.cjs
 node tests/startup.cjs
 node --check web/app.js
 node --check web/graph.js
