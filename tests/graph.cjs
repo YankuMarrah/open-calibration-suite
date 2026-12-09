@@ -1,0 +1,27 @@
+'use strict';
+const assert=require('node:assert/strict'),G=require('../web/graph.js');
+const f={originals:[0,10],scale:.5,bias:-10,rawOnly:false,mask:0,comparison:{values:[5,20],raw:[30,60]}};
+let s=G.datasets(f,[1,2],false,{});assert.equal(s.length,3);assert.deepEqual(G.range(s),{lo:0,range:20});
+s=G.datasets(f,[22,24],true,{});assert.deepEqual(s[1].values,[20,40]);assert.deepEqual(s[2].values,[30,60]);
+assert.equal(G.datasets(f,[1,2],false,{original:false,comparison:false}).length,1);
+assert.equal(G.datasets({...f,comparison:null},[1,2],false,{}).length,2);
+assert.deepEqual(G.range([{values:[5,5]}]),{lo:5,range:1});
+assert.deepEqual(G.project(0,5,1,1,{},5,1),{x:30,y:215});
+assert.deepEqual(G.project(2,10,3,1,{},0,10),{x:570,y:40});
+const state={angle:0,tilt:.5,zoom:1.6},a=G.project(4,10,3,3,state,0,20),b=G.project(4,11,3,3,state,0,20);
+assert(Math.abs(G.delta(a.y-b.y,20,true,state)-1)<1e-12);
+assert.deepEqual(f.originals,[0,10]);assert.deepEqual(f.comparison.values,[5,20]);
+console.log('PASS: graph overlay sources, raw conversion, visibility, finite range, column curves, singleton projection and zoom-correct edit delta');
+// Exercise the shipped canvas binding, including UI-only controls and pointer commit.
+const vm=require('node:vm'),fs=require('node:fs');
+const controls=[],noop=()=>{},ctx=new Proxy({},{get:()=>noop,set:()=>true});
+const document={body:{dataset:{theme:'classic'}},createElement(tag){return {tag,children:[],append(n){this.children.push(n);},setAttribute(k,v){this[k]=v;}};}};
+const box={document,module:{exports:{}},console};vm.createContext(box);vm.runInContext(fs.readFileSync('web/graph.js','utf8'),box);
+const canvas={getContext:()=>ctx,before:n=>controls.push(n),getBoundingClientRect:()=>({left:0,top:0,width:600,height:250}),setPointerCapture:noop};
+const original=[0,10],working=[0,10],commits=[];const panel={graphs:new Map()};
+box.graph(canvas,{key:'curve',rows:1,cols:2,originals:original,scale:1,bias:0},working,panel,false,{safeRun:fn=>fn(),commit:async c=>commits.push(c),refresh:async()=>{}});
+assert.equal(controls[0].children[1].disabled,true);
+controls[0].children[0].onclick();assert.equal(commits.length,0);
+canvas.onpointerdown({button:0,clientX:30,clientY:215,pointerId:1});canvas.onpointermove({clientX:30,clientY:197.5});canvas.onpointerup();
+assert.equal(commits.length,1);assert.equal(commits[0][0].value,1);assert.deepEqual(working,[0,10]);assert.deepEqual(original,[0,10]);
+console.log('PASS: actual graph control binding, missing comparison disabled, view-only toggle, pointer edit and source immutability');

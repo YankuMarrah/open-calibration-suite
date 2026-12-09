@@ -2,7 +2,7 @@
 
 An offline, local-first binary calibration editor with an original desktop-style workbench: searchable categories, multiple parameter panels, editable tables and axes, switches, curve dragging, rotatable 3D surfaces, original comparisons, bulk selection, undo/redo, edit receipts and separate BIN downloads.
 
-**Local editor 0.5.** This is an independent implementation, unaffiliated with TunerPro. Definition storage support does not establish correct firmware semantics, safe settings, or flash readiness. No ECU flashing is implemented.
+**Local editor 0.6.** This is an independent implementation, unaffiliated with TunerPro. Definition storage support does not establish correct firmware semantics, safe settings, or flash readiness. No ECU flashing is implemented.
 
 Classic Windows is the main interface we are continuing to develop. The application opens user-selected XDF and BIN files; no demo is loaded automatically. `examples/` contains optional invented fixtures for trying the controls.
 
@@ -31,6 +31,7 @@ File/Edit/Tools menus use the same operations as the toolbar. Each parameter ope
 - Search parameter names, descriptions or FR modules. Expand a category and open parameters side by side.
 - Edit a numeric cell and leave the cell to commit. Green cells differ from the original. Original values appear below each cell. Storage rounding is visible in the committed value; this is not a safe tuning range.
 - Click a cell to select it, Shift-click to select a rectangle, or Ctrl/Cmd-click to extend the selection. Set, add or scale selected values as one atomic transaction. Each graph/table/axis uses the same underlying byte buffer, so overlapping views update together.
+- Graph controls toggle original and external comparison overlays independently. Blue is working, gray dashed is original, and orange dashed is the comparison. Surfaces also have bounded zoom and Reset 3D view; these controls preserve bytes and undo history. Graphs use grid positions rather than physical axis spacing.
 - Drag a curve point vertically. Drag a surface to rotate it; **Shift-drag a point** vertically to change its value. Table editing remains available for precise values.
 - Use Undo/Redo for whole transactions. Save downloads `NAME-edited.bin`; the chosen original is never written. Download the edit receipt separately for byte addresses, requested values, stored values and hashes.
 - Descriptions preserve confidence statements and FR module text. The application does not automatically mark a legacy parameter as verified.
@@ -61,6 +62,7 @@ The inherited ME7 SW0003 engine is optional and unchanged. It is **not universal
 
 ```sh
 python3 -m unittest discover -s tests -v
+node tests/graph.cjs
 node tests/checksum.cjs
 node tests/appearance.cjs
 node tests/file-workflow.cjs

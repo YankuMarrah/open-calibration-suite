@@ -17,6 +17,7 @@ jobs:
         with:
           node-version: '22'
       - run: python -m unittest discover -s tests -v
+      - run: node tests/graph.cjs
       - run: node tests/checksum.cjs
       - run: node tests/appearance.cjs
       - run: node tests/file-workflow.cjs

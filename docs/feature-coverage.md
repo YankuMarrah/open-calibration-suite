@@ -1,4 +1,4 @@
-# Desktop feature coverage: 0.5
+# Desktop feature coverage: 0.6
 
 The aim is a familiar Windows calibration workflow implemented with original code and assets. This is a measured first feature batch, not a claim of complete TunerPro parity or identical behavior. TunerPro's current site and older WebHelp describe different generations; the old help is useful for conventions, but not authoritative for every current menu or default.
 
@@ -10,8 +10,8 @@ References reviewed: [official feature overview](https://tunerpro.net/), [interf
 | Layout | Tile, cascade, activate next, restore/close all, named open-window list; local geometry memory | Export/import full workspace layouts; auto-reopen selected files requires an explicit user file access design |
 | Menus | File, Edit, XDF, View, Compare, Tools, Window, Help; keyboard focus; context-dependent command states | User-customizable shortcuts and toolbars; custom context-menu configuration |
 | Grids | Click/extended/rectangular/row/column selection; keyboard navigation; right-click actions; direct clipboard; previewed arithmetic, interpolation and smoothing; original revert; original values; cell colors; reversed display | Physical-axis-spaced interpolation; decimal/hex editing display options |
-| Graphs | Shared editor data; table/graph switch; curve drag; surface rotation/point move | More graph projection, camera, smoothing and coloring controls |
-| Comparison | One external same-size BIN; per-cell compare and delta; bounded byte-difference list | Multiple comparison BIN slots, overlay curves, binary stacking and richer diff navigation |
+| Graphs | Shared editor data; table/graph switch; curve drag; surface rotation/point move; independent original/comparison overlays; surface zoom/reset | Physical-axis projection, alternate cameras and coloring controls |
+| Comparison | One external same-size BIN; per-cell compare and delta; bounded byte-difference list | Multiple comparison BIN slots, binary stacking and richer diff navigation |
 | Definition tools | Generic supported XDF parsing; preserved descriptions/qualifications; information dialog; item-summary CSV | XDF authoring, categories/axes/math editing and lossless writeback with unknown-construct preservation |
 | Binary tools | Separate export; hash/byte receipts; read-only hex view | Writable guarded hex editor; pattern/item/table discovery; patch authoring |
 | Preferences | Themes, original values, cell colors, reverse display order, geometry persistence | Dedicated full preferences dialog and portable preferences export |
