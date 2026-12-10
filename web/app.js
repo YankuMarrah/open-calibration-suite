@@ -125,6 +125,17 @@ function activeSelection(){
 }
 function initializeWorkbenchMenus(){
  const action=(id,fn)=>$(id).onclick=()=>safeRun(fn);
+ action('export-layout',async()=>{if(!definition)throw Error('Open XDF and BIN first');const layout=WorkspaceLayout.capture(definition,panels,windows.activePanel());download(JSON.stringify(layout,null,2),'workspace.ocs-layout.json','application/json');});
+ action('import-layout',async()=>{
+  if(!definition)throw Error('Open XDF and BIN first');
+  const input=el('input'),box=el('textarea'),apply=el('button','Restore layout');input.type='file';input.accept='.json';input.setAttribute('aria-label','Choose workspace layout');box.setAttribute('aria-label','Workspace layout JSON');
+  input.onchange=()=>safeRun(async()=>{const file=input.files[0];if(!file)return;if(file.size>1024*1024)throw Error('Layout exceeds 1 MiB');box.value=await file.text();});
+  apply.onclick=()=>safeRun(async()=>{const layout=WorkspaceLayout.parse(box.value,definition);if(!confirm('Replace the open editor arrangement? Your BIN edits and undo history will be preserved.'))return;
+   windows.closeAll();for(const entry of layout.windows){await openPanel(definition.items.find(i=>i.id===entry.id));const p=panels.get(entry.id);p.showGraph=entry.showGraph;p.graphs=new Map(entry.graphs.map(g=>[g.key,{angle:g.angle,tilt:g.tilt,zoom:g.zoom,original:g.original,comparison:g.comparison}]));windows.setRect(p,entry.rect);windows.setMode(p,entry.mode);await renderPanel(p);}
+   if(layout.active!==null)windows.activate(panels.get(layout.active));$('tool-dialog').close();report(await api('receipt'));
+  });
+  showTool('Restore workspace layout',[el('p','Choose a saved layout or paste its JSON. The exact XDF must already be loaded. Layouts contain presentation settings only; raw mode, cell selection and calibration bytes are not restored.'),input,box,apply]);
+ });
  action('find-parameter',async()=>$('search').focus());
  action('table-toolbox',async()=>showTableToolbox());
  for(const [id,operation]of [['interpolate-x','interpolate-x'],['interpolate-y','interpolate-y'],['interpolate-xy','interpolate-xy'],['smooth-cells','smooth']])action(id,async()=>{const {entries,field}=activeSelection();await previewChanges(operation==='smooth'?'Smooth selection (strength 0.5)':operation,TableToolbox.transform(field,entries,operation,0.5));});
@@ -199,7 +210,7 @@ function initializeWorkbenchMenus(){
 
 function updateCommandStates(){
  const loaded=!!definition,panel=windows.activePanel(),selected=!!panel?.selected.size;
- for(const id of ['save','receipt','checksum','compare-file','close-workspace','definition-info','item-summary','clear-comparison','difference-list','hex-viewer'])$(id).disabled=!loaded;
+ for(const id of ['export-layout','import-layout','save','receipt','checksum','compare-file','close-workspace','definition-info','item-summary','clear-comparison','difference-list','hex-viewer'])$(id).disabled=!loaded;
  for(const id of ['toggle-graph','select-all-cells'])$(id).disabled=!panel;
  for(const id of ['copy-cells','paste-cells','revert-cells','select-row','select-column','table-toolbox','interpolate-x','interpolate-y','interpolate-xy','smooth-cells'])$(id).disabled=!selected;
  for(const button of document.querySelectorAll('[data-command]')){const target=$(button.dataset.command);button.disabled=target.disabled;}

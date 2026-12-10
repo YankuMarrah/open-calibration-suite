@@ -2,7 +2,7 @@
 
 An offline, local-first binary calibration editor with an original desktop-style workbench: searchable categories, multiple parameter panels, editable tables and axes, switches, curve dragging, rotatable 3D surfaces, original comparisons, bulk selection, undo/redo, edit receipts and separate BIN downloads.
 
-**Local editor 0.6.** This is an independent implementation, unaffiliated with TunerPro. Definition storage support does not establish correct firmware semantics, safe settings, or flash readiness. No ECU flashing is implemented.
+**Local editor 0.7.** This is an independent implementation, unaffiliated with TunerPro. Definition storage support does not establish correct firmware semantics, safe settings, or flash readiness. No ECU flashing is implemented.
 
 Classic Windows is the main interface we are continuing to develop. The application opens user-selected XDF and BIN files; no demo is loaded automatically. `examples/` contains optional invented fixtures for trying the controls.
 
@@ -24,7 +24,7 @@ Do not open `web/index.html` directly or use Dropbox's HTML preview as the edito
 
 Choose **Appearance → Classic Windows** in the top right, or **View → Classic Windows** in the menu. This is the default for a new browser profile. It uses light gray beveled controls, blue title bars, a compact parameter tree with type icons, dense numeric grids, and white graphs with blue lines/red points. **Modern Dark** remains available. The choice is remembered locally when browser storage is available; switching modes preserves edits and history.
 
-File/Edit/Tools menus use the same operations as the toolbar. Each parameter opens as an independent workspace window, sized for its stored rows and columns. Drag its title bar; resize any edge or corner; use minimize/maximize/restore and close. Window provides tile, cascade, next, restore-all and an open-window list. Positions and sizes are remembered per definition and parameter, when browser storage is available. This is an original theme inspired by familiar Windows calibration tools, not a pixel-identical TunerPro copy or a native Windows executable.
+File/Edit/Tools menus use the same operations as the toolbar. Each parameter opens as an independent workspace window, sized for its stored rows and columns. Drag its title bar; resize any edge or corner; use minimize/maximize/restore and close. Window provides tile, cascade, next, restore-all and an open-window list. Positions and sizes are remembered per definition and parameter, when browser storage is available. Use **Window → Save workspace layout** to download a portable JSON arrangement, then **Restore workspace layout** to choose that file or paste its JSON on another laptop. Load the exact XDF and your BIN first. Layouts restore up to 128 editor windows, geometry, active window, minimized/maximized mode, table/graph view, camera and overlay settings; geometry is clamped for the new screen. They contain definition hashes and parameter IDs, not names, paths or calibration bytes. Restoring preserves working BIN edits and undo history. Raw editing mode, cell selections, comparison BINs and theme/preferences are not exported. This is an original theme inspired by familiar Windows calibration tools, not a pixel-identical TunerPro copy or a native Windows executable.
 
 ## Workflow
 
@@ -62,6 +62,7 @@ The inherited ME7 SW0003 engine is optional and unchanged. It is **not universal
 
 ```sh
 python3 -m unittest discover -s tests -v
+node tests/workspace-layout.cjs
 node tests/graph.cjs
 node tests/checksum.cjs
 node tests/appearance.cjs

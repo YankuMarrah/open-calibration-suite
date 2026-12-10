@@ -28,7 +28,7 @@ def make_server(port=8765):
         def do_GET(self):
             if not self.valid_host(): return self.send({'error':'Invalid host'},403)
             if self.path=='/api/info':return self.send({'version':__version__,'editor':'local','ready':True})
-            files={'/':('index.html','text/html'),'/app.js':('app.js','text/javascript'),'/style.css':('style.css','text/css'),'/checksum.js':('checksum.js','text/javascript'),'/graph.js':('graph.js','text/javascript'),'/appearance.js':('appearance.js','text/javascript'),'/file-workflow.js':('file-workflow.js','text/javascript'),'/window-manager.js':('window-manager.js','text/javascript'),'/table-tools.js':('table-tools.js','text/javascript'),'/table-toolbox.js':('table-toolbox.js','text/javascript')}
+            files={'/workspace-layout.js':('workspace-layout.js','text/javascript'),'/':('index.html','text/html'),'/app.js':('app.js','text/javascript'),'/style.css':('style.css','text/css'),'/checksum.js':('checksum.js','text/javascript'),'/graph.js':('graph.js','text/javascript'),'/appearance.js':('appearance.js','text/javascript'),'/file-workflow.js':('file-workflow.js','text/javascript'),'/window-manager.js':('window-manager.js','text/javascript'),'/table-tools.js':('table-tools.js','text/javascript'),'/table-toolbox.js':('table-toolbox.js','text/javascript')}
             if self.path not in files:return self.send({'error':'Not found'},404)
             name,kind=files[self.path]; data=(WEB/name).read_bytes()
             if name=='index.html':data=data.replace(b'__TOKEN__',token.encode())

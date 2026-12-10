@@ -1,0 +1,10 @@
+'use strict';
+const assert=require('node:assert/strict'),L=require('../web/workspace-layout.js');
+const d={sha256:'test-sha',items:[{id:'p1',fields:[{key:'p1:z'}]}]},p={item:d.items[0],rect:{x:10,y:20,width:640,height:400},mode:'maximized',showGraph:true,graphs:new Map([['p1:z',{angle:-.65,tilt:.55,zoom:1.2,original:false,comparison:true}],['p1:z:raw',true]])};
+const a=L.capture(d,new Map([['p1',p]]),p);assert.equal(a.windows[0].graphs.length,1);assert.deepEqual(L.parse(JSON.stringify(a),d),a);assert.equal(a.active,'p1');
+p.rect.x=99;assert.equal(a.windows[0].rect.x,10);assert(!JSON.stringify(a).includes('raw'));
+for(const mutate of [x=>x.version=2,x=>x.definition='wrong',x=>x.active='missing',x=>x.windows.push(x.windows[0]),x=>x.windows[0].id='unknown',x=>x.windows[0].rect.width=-1,x=>x.windows[0].rect.x=null,x=>x.windows[0].mode='bad',x=>x.windows[0].graphs[0].zoom=2,x=>x.windows[0].graphs[0].key='bad',x=>x.windows[0].showGraph='yes']){const b=JSON.parse(JSON.stringify(a));mutate(b);assert.throws(()=>L.validate(b,d));}
+assert.throws(()=>L.parse('{',d));assert.throws(()=>L.parse(' '.repeat(1024*1024+1),d));
+const extra=JSON.parse(JSON.stringify(a));extra.bin='private';extra.windows[0].values=[999];assert.deepEqual(L.validate(extra,d),a);
+assert.deepEqual(L.capture(d,new Map(),null).windows,[]);
+console.log('PASS: layout roundtrip, copied geometry, graph state, raw exclusion, wrong-definition/invalid/oversize refusal and unknown payload removal');

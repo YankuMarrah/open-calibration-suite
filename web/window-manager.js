@@ -107,5 +107,5 @@ function createWindowManager({host,panels,render,namespace,onActive=()=>{}}) {
   }
   function next(){const list=[...panels.values()];if(list.length){const index=list.findIndex(p=>p.item.id===active);const p=list[(index+1)%list.length];if(p.mode==='minimized')setMode(p,'normal');activate(p);}}
   window.addEventListener('resize',()=>{for(const p of panels.values()){p.rect=WindowGeometry.clamp(p.rect,bounds());paint(p);}});
-  return {register,bind,activate,activePanel,setMode,close,arrange,next,updateList,setScope(value){scope=String(value);active=null;updateList();},closeAll(){for(const p of [...panels.values()])close(p);}};
+  return {setRect(panel,rect){panel.rect=WindowGeometry.clamp(rect,bounds());remember(panel);paint(panel);},register,bind,activate,activePanel,setMode,close,arrange,next,updateList,setScope(value){scope=String(value);active=null;updateList();},closeAll(){for(const p of [...panels.values()])close(p);}};
 }
