@@ -19,7 +19,7 @@ class ServerTests(unittest.TestCase):
 
     def test_current_assets_and_version(self):
         with urllib.request.urlopen(self.url+'/api/info') as r:
-            info=json.load(r);self.assertEqual(info['version'],'0.7.0');self.assertTrue(info['ready'])
+            info=json.load(r);self.assertEqual(info['version'],'0.8.0');self.assertTrue(info['ready'])
         for name in ['file-workflow.js','appearance.js','app.js','graph.js','window-manager.js','table-tools.js','table-toolbox.js']:
             with urllib.request.urlopen(self.url+'/'+name) as r:self.assertEqual(r.status,200)
         self.assertIn('id="workspace-files"',self.html)
@@ -59,6 +59,31 @@ class ServerTests(unittest.TestCase):
         self.post('clear-compare',{});self.assertEqual(self.post('diff',{})['total'],0)
         self.post('close',{})
         with self.assertRaises(urllib.error.HTTPError):self.post('read',{'key':key})
+
+    def test_multiple_comparison_slots_preserve_working_history(self):
+        files={k:base64.b64encode((ROOT/'examples'/('demo.'+ext)).read_bytes()).decode() for k,ext in [('xdf','xdf'),('bin','bin')]}
+        definition=self.post('open',files);key=definition['items'][1]['fields'][0]['key']
+        self.post('edit',{'changes':[{'key':key,'index':0,'value':5}]})
+        saved=self.post('save',{})['bin'];receipt=self.post('receipt',{})
+        for slot in range(1,5):
+            b=bytearray((ROOT/'examples/demo.bin').read_bytes());b[48]=slot*8
+            self.post('compare',{'slot':slot,'bin':base64.b64encode(b).decode(),'name':str(slot)+'.bin'})
+        info=self.post('comparisons',{});self.assertEqual(info['active'],4);self.assertEqual(len(info['slots']),4)
+        for slot in range(1,5):
+            self.post('select-compare',{'slot':slot});f=self.post('read',{'key':key})
+            self.assertEqual(f['comparison']['values'][0],slot*2);self.assertEqual(f['comparison']['slot'],slot)
+            self.assertEqual(self.post('diff',{})['baseline'],str(slot)+'.bin')
+        for bad in [0,5,True,'2']:
+            with self.assertRaises(urllib.error.HTTPError):self.post('compare',{'slot':bad,'bin':files['bin']})
+        with self.assertRaises(urllib.error.HTTPError):self.post('compare',{'slot':1,'bin':'AA=='})
+        self.assertEqual(self.post('comparisons',{}),dict(active=4,slots=info['slots']))
+        self.assertEqual(self.post('save',{})['bin'],saved);self.assertEqual(self.post('receipt',{}),receipt)
+        self.post('clear-compare',{'slot':2});self.assertEqual(self.post('comparisons',{})['active'],4)
+        self.post('clear-compare',{});self.assertEqual(self.post('comparisons',{})['active'],1)
+        with self.assertRaises(urllib.error.HTTPError):self.post('select-compare',{'slot':2})
+        self.post('undo',{});self.assertEqual(self.post('save',{})['bin'],files['bin'])
+        self.post('redo',{});self.assertEqual(self.post('save',{})['bin'],saved)
+        self.post('open',files);self.assertEqual(self.post('comparisons',{}),dict(active=None,slots=[]))
 
     def test_http_save_reopen_and_reject(self):
         with self.assertRaises(urllib.error.HTTPError):self.post('receipt',{},token='wrong')

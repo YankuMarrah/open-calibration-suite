@@ -43,25 +43,41 @@ def make_server(port=8765):
                 data=json.loads(self.rfile.read(size))
                 with self.server.lock:
                     if self.path=='/api/close':
-                        self.server.editor=None;self.server.comparison=None;self.server.preview=None;result={'closed':True}
+                        self.server.editor=None;self.server.comparison=None;self.server.comparisons={};self.server.active_comparison=None;self.server.preview=None;result={'closed':True}
                     elif self.path=='/api/open':
                         definition=Definition(base64.b64decode(data['xdf'],validate=True)); binary=base64.b64decode(data['bin'],validate=True)
                         if not 0<len(binary)<=16*1024*1024:raise ValueError('BIN size must be 1 byte to 16 MiB')
                         editor=Editor(definition,binary,Path(data.get('name','input.bin')).name)
-                        self.server.editor=editor;self.server.comparison=None;self.server.preview=None;result=definition.summary()
+                        self.server.editor=editor;self.server.comparison=None;self.server.comparisons={};self.server.active_comparison=None;self.server.preview=None;result=definition.summary()
                     else:
                         e=self.server.editor
                         if e is None:raise ValueError('Open XDF and BIN first')
                         if self.path=='/api/read':
                             result=e.read(data['key'])
                             if self.server.comparison is not None:
-                                compare=self.server.comparison.read(data['key']);result['comparison']={'values':compare['values'],'raw':compare['raw']}
+                                compare=self.server.comparison.read(data['key']);result['comparison']={'values':compare['values'],'raw':compare['raw'],'name':self.server.comparison.name,'slot':self.server.active_comparison}
                         elif self.path=='/api/compare':
                             binary=base64.b64decode(data['bin'],validate=True)
                             if len(binary)!=len(e.original):raise ValueError('Comparison BIN must have the same length as the working BIN')
-                            self.server.comparison=Editor(e.definition,binary,Path(data.get('name','comparison.bin')).name)
-                            result={'name':self.server.comparison.name,'size':len(binary)}
-                        elif self.path=='/api/clear-compare':self.server.comparison=None;result={'cleared':True}
+                            slot=data.get('slot',1)
+                            if type(slot) is not int or slot not in range(1,5):raise ValueError('Comparison slot must be 1 through 4')
+                            candidate=Editor(e.definition,binary,Path(data.get('name','comparison.bin')).name)
+                            self.server.comparisons[slot]=candidate;self.server.active_comparison=slot;self.server.comparison=candidate
+                            result={'name':candidate.name,'size':len(binary),'slot':slot}
+                        elif self.path=='/api/comparisons':
+                            result={'active':self.server.active_comparison,'slots':[{'slot':slot,'name':c.name,'size':len(c.original)} for slot,c in sorted(self.server.comparisons.items())]}
+                        elif self.path=='/api/select-compare':
+                            slot=data.get('slot')
+                            if type(slot) is not int or slot not in self.server.comparisons:raise ValueError('Load this comparison slot first')
+                            self.server.active_comparison=slot;self.server.comparison=self.server.comparisons[slot];result={'active':slot}
+                        elif self.path=='/api/clear-compare':
+                            slot=data.get('slot',self.server.active_comparison)
+                            if slot is not None and (type(slot) is not int or slot not in range(1,5)):raise ValueError('Comparison slot must be 1 through 4')
+                            self.server.comparisons.pop(slot,None)
+                            if slot==self.server.active_comparison:
+                                self.server.active_comparison=next(iter(sorted(self.server.comparisons)),None)
+                                self.server.comparison=self.server.comparisons.get(self.server.active_comparison)
+                            result={'cleared':True,'active':self.server.active_comparison}
                         elif self.path=='/api/diff':
                             comparison=self.server.comparison;baseline=comparison.original if comparison is not None else e.original
                             rows=[];total=0
@@ -100,7 +116,7 @@ def make_server(port=8765):
                         else:raise ValueError('Unknown endpoint')
                 self.send(result)
             except (ValueError,KeyError,TypeError,OverflowError,RecursionError, ET.ParseError) as error:self.send({'error':str(error)},400)
-    server=ThreadingHTTPServer(('127.0.0.1',port),Handler); server.editor=None; server.comparison=None; server.preview=None; server.lock=threading.RLock()
+    server=ThreadingHTTPServer(('127.0.0.1',port),Handler); server.editor=None; server.comparison=None;server.comparisons={};server.active_comparison=None; server.preview=None; server.lock=threading.RLock()
     return server
 
 def make_available_server(port, attempts=20):

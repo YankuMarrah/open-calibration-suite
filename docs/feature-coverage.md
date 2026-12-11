@@ -1,4 +1,4 @@
-# Desktop feature coverage: 0.7
+# Desktop feature coverage: 0.8
 
 The aim is a familiar Windows calibration workflow implemented with original code and assets. This is a measured first feature batch, not a claim of complete TunerPro parity or identical behavior. TunerPro's current site and older WebHelp describe different generations; the old help is useful for conventions, but not authoritative for every current menu or default.
 
@@ -11,10 +11,10 @@ References reviewed: [official feature overview](https://tunerpro.net/), [interf
 | Menus | File, Edit, XDF, View, Compare, Tools, Window, Help; keyboard focus; context-dependent command states | User-customizable shortcuts and toolbars; custom context-menu configuration |
 | Grids | Click/extended/rectangular/row/column selection; keyboard navigation; right-click actions; direct clipboard; previewed arithmetic, interpolation and smoothing; original revert; original values; cell colors; reversed display | Physical-axis-spaced interpolation; decimal/hex editing display options |
 | Graphs | Shared editor data; table/graph switch; curve drag; surface rotation/point move; independent original/comparison overlays; surface zoom/reset | Physical-axis projection, alternate cameras and coloring controls |
-| Comparison | One external same-size BIN; per-cell compare and delta; bounded byte-difference list | Multiple comparison BIN slots, binary stacking and richer diff navigation |
+| Comparison | Four same-size BIN slots; activate/load/replace/remove; per-cell compare and delta; active graph overlay and bounded byte-difference list | Simultaneous multi-BIN overlays, binary stacking and richer diff navigation |
 | Definition tools | Generic supported XDF parsing; preserved descriptions/qualifications; information dialog; item-summary CSV | XDF authoring, categories/axes/math editing and lossless writeback with unknown-construct preservation |
 | Binary tools | Separate export; hash/byte receipts; read-only hex view | Writable guarded hex editor; pattern/item/table discovery; patch authoring |
 | Preferences | Themes, original values, cell colors, reverse display order, geometry persistence | Dedicated full preferences dialog and portable preferences export |
 | Acquisition and hardware | No implementation in this batch | ADX logging, dashboards, histograms, emulation and programming are separate projects; flashing remains outside scope |
 
-Next priorities: multiple comparison slots and richer diff navigation; then XDF authoring around a lossless document model. Native Windows packaging/testing and docking need their own acceptance work. Hardware operations must not be implied by a familiar menu layout.
+Next priorities: richer diff navigation and simultaneous comparison overlays; then XDF authoring around a lossless document model. Native Windows packaging/testing and docking need their own acceptance work. Hardware operations must not be implied by a familiar menu layout.

@@ -2,7 +2,7 @@
 
 An offline, local-first binary calibration editor with an original desktop-style workbench: searchable categories, multiple parameter panels, editable tables and axes, switches, curve dragging, rotatable 3D surfaces, original comparisons, bulk selection, undo/redo, edit receipts and separate BIN downloads.
 
-**Local editor 0.7.** This is an independent implementation, unaffiliated with TunerPro. Definition storage support does not establish correct firmware semantics, safe settings, or flash readiness. No ECU flashing is implemented.
+**Local editor 0.8.** This is an independent implementation, unaffiliated with TunerPro. Definition storage support does not establish correct firmware semantics, safe settings, or flash readiness. No ECU flashing is implemented.
 
 Classic Windows is the main interface we are continuing to develop. The application opens user-selected XDF and BIN files; no demo is loaded automatically. `examples/` contains optional invented fixtures for trying the controls.
 
@@ -43,7 +43,7 @@ File/Edit/Tools menus use the same operations as the toolbar. Each parameter ope
 - **Grid controls:** click row/column headings to select; use arrows, Enter, Home/End to navigate and Shift to extend a rectangle. F2 selects the number for typing. Right-click opens cell actions. Ctrl/Cmd+C and V use the normal clipboard while a grid cell has focus; dialog-based copy/paste remains available.
 - **XDF:** choose definition, inspect definition information and unsupported constructs, export an item-summary CSV. Definition authoring/writeback remains future work.
 - **View:** themes, parameter search, table/graph switch, original values, cell colors, reverse display rows or columns. Reversing display never changes stored addressing.
-- **Compare:** one external BIN of the same size, per-cell comparison and working-minus-comparison differences, and a byte-difference list (first 2,000 rows with the full count). Without an external BIN, the list compares against the opened original. The comparison cannot write working bytes.
+- **Compare:** four external BIN slots of the same size, with one active slot used for per-cell comparison and working-minus-comparison differences, and a byte-difference list (first 2,000 rows with the full count). Without an external BIN, the list compares against the opened original. Use **Compare → Comparison slots** to load, replace, activate or remove a slot. The quick-open command replaces slot 1. Loading activates the selected slot; removing it selects the lowest remaining slot. Slot names and the active number appear in editors. Comparisons stay in memory and reset when a workspace opens/closes. They cannot write working bytes; explicit copy-from-comparison still requires the table toolbox preview. Only the active graph overlay is displayed; simultaneous multi-BIN overlays remain future work.
 - **Tools:** compatible checksum profile and a read-only, addressable hex view.
 - **Window:** tile/cascade/next, restore all, close all, activate or restore a named open window.
 - **Help:** quick guide and explicit implemented/not-implemented status.
