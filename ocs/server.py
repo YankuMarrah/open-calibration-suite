@@ -5,6 +5,7 @@ import hashlib
 import base64
 import json
 import secrets
+import socket
 import threading
 import xml.etree.ElementTree as ET
 import webbrowser
@@ -14,6 +15,17 @@ from .core import Definition, Editor
 from . import __version__
 
 WEB=Path(__file__).resolve().parent.parent/'web'
+
+class LocalHTTPServer(ThreadingHTTPServer):
+    # Windows SO_REUSEADDR permits a second listener on an occupied port.
+    # Exclusive binding keeps launcher fallback reliable and sessions isolated.
+    allow_reuse_address = not hasattr(socket, 'SO_EXCLUSIVEADDRUSE')
+
+    def server_bind(self):
+        if hasattr(socket, 'SO_EXCLUSIVEADDRUSE'):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
 
 def make_server(port=8765):
     token=secrets.token_urlsafe(32)
@@ -116,7 +128,7 @@ def make_server(port=8765):
                         else:raise ValueError('Unknown endpoint')
                 self.send(result)
             except (ValueError,KeyError,TypeError,OverflowError,RecursionError, ET.ParseError) as error:self.send({'error':str(error)},400)
-    server=ThreadingHTTPServer(('127.0.0.1',port),Handler); server.editor=None; server.comparison=None;server.comparisons={};server.active_comparison=None; server.preview=None; server.lock=threading.RLock()
+    server=LocalHTTPServer(('127.0.0.1',port),Handler); server.editor=None; server.comparison=None;server.comparisons={};server.active_comparison=None; server.preview=None; server.lock=threading.RLock()
     return server
 
 def make_available_server(port, attempts=20):
