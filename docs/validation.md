@@ -61,3 +61,7 @@ Chrome on macOS: loaded synthetic XDF/BIN; opened Compare → Comparison slots; 
 ## Version 0.8.1 Windows binding fix
 
 First public CI exposed Windows allowing a second listener on the same port under SO_REUSEADDR. The loopback server now uses exclusive socket binding where Windows provides SO_EXCLUSIVEADDRUSE. The existing occupied-port regression test covers launcher fallback; storage/checksum behavior is unchanged.
+
+## Version 0.8.2 reproducible Windows checkouts
+
+Git attributes pin text files to LF and binary fixtures to binary mode. This fixes the Windows checkout transformation that changed the synthetic XDF hash in public CI; the pinned allowlist hashes remain unchanged. Windows storage, server and all JavaScript tests passed before the source-inventory check found the line-ending issue. Manual Windows UI validation remains unperformed.
