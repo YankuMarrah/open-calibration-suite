@@ -37,4 +37,24 @@ console.log('PASS: shipped HTML/script startup, menu wiring, classic default and
  assert.equal(vm.runInContext("requests.join(',')",context),'receipt');
  assert.equal(ids.get('tool-dialog').open,false);
  console.log('PASS: actual layout restore menu, invalid-XDF refusal before replacement, presentation restore and read-only API boundary');
+ vm.runInContext(`
+ original=new Uint8Array(128);const diffRequests=[];
+ api=async(path,data={})=>{diffRequests.push({path,data});if(path==='hex')return{address:Number(data.address),working:[7,8]};if(path!=='diff')throw Error('Unexpected mutation');return{total:102,baseline:'test.bin',offset:data.offset,rows:data.offset===100?[{address:120,baseline:1,working:2}]:[{address:48,baseline:3,working:4}],next_offset:data.offset===100?null:100};};
+ let exported=null;download=(bytes,name)=>{exported={bytes,name};};
+ `,context);
+ ids.get('difference-list').click();await vm.runInContext('busy',context);
+ let diffBody=ids.get('tool-body').children;
+ assert.equal(diffBody[4].disabled,true);assert.equal(diffBody[5].disabled,false);
+ diffBody[5].click();await vm.runInContext('busy',context);
+ assert.equal(diffBody[5].disabled,true);assert.equal(diffBody[4].disabled,false);
+ diffBody[6].click();assert.match(vm.runInContext('exported.bytes',context),/0x78,01,02/);
+ diffBody[1].value='0x20';diffBody[2].value='0x80';diffBody[3].click();await vm.runInContext('busy',context);
+ assert.equal(vm.runInContext('diffRequests[2].data.offset',context),0);
+ assert.equal(vm.runInContext('diffRequests[2].data.start',context),'0x20');
+ const inspect=diffBody[8].children[0].children[1].children[3].children[0];inspect.click();await vm.runInContext('busy',context);
+ assert.equal(vm.runInContext('diffRequests[3].path',context),'hex');
+ assert.equal(vm.runInContext('diffRequests[3].data.address',context),'0x30');
+ assert.equal(vm.runInContext('changed',context),3);
+ console.log('PASS: actual diff menu pagination/filter reset, current-page CSV, direct hex inspection and no edit endpoints');
+
 })().catch(e=>{console.error(e);process.exitCode=1;});

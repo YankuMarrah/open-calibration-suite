@@ -65,3 +65,9 @@ First public CI exposed Windows allowing a second listener on the same port unde
 ## Version 0.8.2 reproducible Windows checkouts
 
 Git attributes pin text files to LF and binary fixtures to binary mode. This fixes the Windows checkout transformation that changed the synthetic XDF hash in public CI; the pinned allowlist hashes remain unchanged. Windows storage, server and all JavaScript tests passed before the source-inventory check found the line-ending issue. Manual Windows UI validation remains unperformed.
+
+## Version 0.9 difference navigation
+
+17 Python tests and nine JavaScript suites pass locally. New HTTP coverage pages all 4,096 synthetic differences without loss/duplication, verifies range endpoints and last/empty pages, rejects malformed ranges/page arguments and preserves working bytes/receipts. The shipped-menu DOM harness exercises Next-page state, filter resetting the offset, current-page CSV contents and direct address-based hex inspection with no edit endpoint calls. Existing comparison-slot tests verify the active baseline. Source-only/private-file checks pass.
+
+An in-app browser test opened the synthetic XDF/BIN, applied a previewed curve edit from 1 to 2, observed one changed byte, opened the difference viewer at file offset 0x30 and used Inspect to open the read-only hex viewer at that address (working byte 08). Larger-page navigation and CSV content are covered by the automated shipped-handler tests. No manual native Windows UI test was performed. Each UI page is 100 differing bytes; API pages are bounded to 2,000. Filters use file offsets with an exclusive end. Every page rescans the requested range and counts all matches; no snapshot across concurrent workspace changes is promised. CSV exports only the displayed page. Hex inspection displays the working BIN and returns through reopening the difference list. Core storage/checksum algorithms are unchanged; private calibration evidence was not rerun or distributed.

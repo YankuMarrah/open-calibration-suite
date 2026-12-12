@@ -19,7 +19,7 @@ class ServerTests(unittest.TestCase):
 
     def test_current_assets_and_version(self):
         with urllib.request.urlopen(self.url+'/api/info') as r:
-            info=json.load(r);self.assertEqual(info['version'],'0.8.2');self.assertTrue(info['ready'])
+            info=json.load(r);self.assertEqual(info['version'],'0.9.0');self.assertTrue(info['ready'])
         for name in ['file-workflow.js','appearance.js','app.js','graph.js','window-manager.js','table-tools.js','table-toolbox.js']:
             with urllib.request.urlopen(self.url+'/'+name) as r:self.assertEqual(r.status,200)
         self.assertIn('id="workspace-files"',self.html)
@@ -84,6 +84,27 @@ class ServerTests(unittest.TestCase):
         self.post('undo',{});self.assertEqual(self.post('save',{})['bin'],files['bin'])
         self.post('redo',{});self.assertEqual(self.post('save',{})['bin'],saved)
         self.post('open',files);self.assertEqual(self.post('comparisons',{}),dict(active=None,slots=[]))
+
+    def test_difference_paging_ranges_and_readonly(self):
+        binary=bytes(4096);encoded=base64.b64encode(binary).decode()
+        self.post('open',{'xdf':base64.b64encode((ROOT/'examples/demo.xdf').read_bytes()).decode(),'bin':encoded})
+        comparison=bytes([1])*4096
+        self.post('compare',{'slot':3,'bin':base64.b64encode(comparison).decode(),'name':'many.bin'})
+        found=[];offset=0
+        while True:
+            page=self.post('diff',{'limit':700,'offset':offset})
+            self.assertEqual(page['total'],4096);found.extend(r['address'] for r in page['rows'])
+            if page['next_offset'] is None:break
+            offset=page['next_offset']
+        self.assertEqual(found,list(range(4096)))
+        page=self.post('diff',{'start':'0x100','end':'0x200','offset':250,'limit':100})
+        self.assertEqual(page['total'],256);self.assertEqual([r['address'] for r in page['rows']],list(range(506,512)));self.assertIsNone(page['next_offset'])
+        self.assertEqual(self.post('diff',{'start':'0x1000','end':'0x1000'})['rows'],[])
+        self.assertEqual(self.post('diff',{'offset':4096})['rows'],[])
+        for args in [{'start':-1},{'end':4097},{'start':3,'end':2},{'offset':-1},{'offset':True},{'offset':'1'},{'limit':0},{'limit':2001},{'limit':True}]:
+            with self.assertRaises(urllib.error.HTTPError):self.post('diff',args)
+        self.assertEqual(self.post('save',{})['bin'],encoded);self.assertEqual(self.post('receipt',{})['changes'],[])
+        self.post('clear-compare',{});self.assertEqual(self.post('diff',{})['total'],0)
 
     def test_http_save_reopen_and_reject(self):
         with self.assertRaises(urllib.error.HTTPError):self.post('receipt',{},token='wrong')
