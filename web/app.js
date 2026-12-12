@@ -189,14 +189,17 @@ function initializeWorkbenchMenus(){
  });
  action('clear-comparison',async()=>{await api('clear-compare');$('compare-file').value='';await refresh();status('Comparison removed');});
  action('difference-list',async()=>{
-  const diff=await api('diff'),text=['Address     Baseline  Working',...diff.rows.map(r=>'0x'+r.address.toString(16).padStart(6,'0')+'     '+r.baseline.toString(16).padStart(2,'0')+'        '+r.working.toString(16).padStart(2,'0'))].join('\n');
-  showTool('BIN differences',[el('p',diff.total+' changed bytes compared with '+diff.baseline+(diff.truncated?' · first 2,000 shown':'')),el('pre',text)]);
+  const start=el('input'),end=el('input'),go=el('button','Filter / refresh'),previous=el('button','Previous page'),next=el('button','Next page'),summary=el('p'),rows=el('div'),downloadPage=el('button','Download page CSV');
+  start.value='0x0';end.value='0x'+original.length.toString(16);start.setAttribute('aria-label','Difference start file address');end.setAttribute('aria-label','Difference end file address (exclusive)');let offset=0,current=null;
+  const update=async()=>{const diff=await api('diff',{start:start.value,end:end.value,offset,limit:100});current=diff;summary.textContent=diff.total+' differing bytes · '+diff.baseline+' · showing '+(diff.rows.length?offset+1:0)+'–'+(offset+diff.rows.length);previous.disabled=offset===0;next.disabled=diff.next_offset===null;downloadPage.disabled=!diff.rows.length;
+   const table=el('table'),header=el('tr');for(const label of ['File address','Baseline hex','Working hex','Inspect'])header.append(el('th',label));table.append(header);
+   for(const row of diff.rows){const tr=el('tr'),inspect=el('button','Inspect 0x'+row.address.toString(16));inspect.onclick=()=>safeRun(()=>showHex(row.address));for(const v of ['0x'+row.address.toString(16).padStart(6,'0'),row.baseline.toString(16).padStart(2,'0'),row.working.toString(16).padStart(2,'0')])tr.append(el('td',v));const cell=el('td');cell.append(inspect);tr.append(cell);table.append(tr);}rows.replaceChildren(table);
+  };
+  go.onclick=()=>safeRun(async()=>{offset=0;await update();});previous.onclick=()=>safeRun(async()=>{offset=Math.max(0,offset-100);await update();});next.onclick=()=>safeRun(async()=>{if(current?.next_offset!==null){offset=current.next_offset;await update();}});
+  downloadPage.onclick=()=>{if(current)download(['file_address,baseline_hex,working_hex',...current.rows.map(r=>['0x'+r.address.toString(16),r.baseline.toString(16).padStart(2,'0'),r.working.toString(16).padStart(2,'0')].join(','))].join('\n'),'bin-differences-page.csv','text/csv');};
+  await update();showTool('BIN differences',[el('p','Read-only comparison with the active BIN slot, or the opened original. File-address range uses decimal or 0x hex; end is exclusive. Pages contain 100 differing bytes. CSV exports the displayed page only.'),start,end,go,previous,next,downloadPage,summary,rows]);
  });
- action('hex-viewer',async()=>{
-  const address=el('input'),go=el('button','Go to address'),view=el('pre');address.value='0x0';address.setAttribute('aria-label','Hex viewer file address');
-  const update=async()=>{const data=await api('hex',{address:address.value,count:256});view.textContent=Array.from({length:Math.ceil(data.working.length/16)},(_,r)=>{const start=r*16;return (data.address+start).toString(16).padStart(6,'0')+'  '+data.working.slice(start,start+16).map(v=>v.toString(16).padStart(2,'0')).join(' ');}).join('\n');};
-  go.onclick=()=>safeRun(update);await update();showTool('Read-only BIN hex viewer',[el('p','File offsets; changes must be made through supported parameter storage.'),address,go,view]);
- });
+ action('hex-viewer',async()=>showHex(0));
  action('next-window',async()=>windows.next());
  action('restore-windows',async()=>{for(const p of panels.values())windows.setMode(p,'normal');});
  action('close-workspace',async()=>{
@@ -255,4 +258,10 @@ function openCellContextMenu(x,y){
  document.body.append(menu);menu.style.left=Math.max(0,Math.min(x,window.innerWidth-menu.offsetWidth-5))+'px';menu.style.top=Math.max(0,Math.min(y,window.innerHeight-menu.offsetHeight-5))+'px';
  menu.querySelector('button')?.focus();const dismiss=event=>{if(!menu.contains(event.target)){menu.remove();document.removeEventListener('pointerdown',dismiss);}};document.addEventListener('pointerdown',dismiss);
  menu.onkeydown=event=>{const buttons=[...menu.querySelectorAll('button:not(:disabled)')],index=buttons.indexOf(document.activeElement);if(event.key==='Escape'){menu.remove();return;}if(event.key==='ArrowDown'||event.key==='ArrowUp'){event.preventDefault();buttons[(index+(event.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length]?.focus();}};
+}
+
+async function showHex(initialAddress){
+ const address=el('input'),go=el('button','Go to address'),view=el('pre');address.value='0x'+initialAddress.toString(16);address.setAttribute('aria-label','Hex viewer file address');
+ const update=async()=>{const data=await api('hex',{address:address.value,count:256});view.textContent=Array.from({length:Math.ceil(data.working.length/16)},(_,r)=>{const start=r*16;return (data.address+start).toString(16).padStart(6,'0')+'  '+data.working.slice(start,start+16).map(v=>v.toString(16).padStart(2,'0')).join(' ');}).join('\n');};
+ go.onclick=()=>safeRun(update);await update();showTool('Read-only BIN hex viewer',[el('p','Working BIN bytes at file offsets. Changes must be made through supported parameter storage. Reopen Compare → Difference list to return to differences.'),address,go,view]);
 }

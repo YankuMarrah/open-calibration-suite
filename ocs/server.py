@@ -92,12 +92,18 @@ def make_server(port=8765):
                             result={'cleared':True,'active':self.server.active_comparison}
                         elif self.path=='/api/diff':
                             comparison=self.server.comparison;baseline=comparison.original if comparison is not None else e.original
+                            start=int(str(data.get('start','0')),0);end=int(str(data.get('end',len(baseline))),0)
+                            offset=data.get('offset',0);limit=data.get('limit',2000)
+                            if not 0<=start<=end<=len(baseline):raise ValueError('Invalid difference address range')
+                            if type(offset) is not int or offset<0 or offset>len(baseline):raise ValueError('Invalid difference page offset')
+                            if type(limit) is not int or not 1<=limit<=2000:raise ValueError('Difference page size must be 1 through 2000')
                             rows=[];total=0
-                            for i,(a,b) in enumerate(zip(baseline,e.working)):
+                            for i in range(start,end):
+                                a=baseline[i];b=e.working[i]
                                 if a!=b:
+                                    if offset<=total<offset+limit:rows.append({'address':i,'baseline':a,'working':b})
                                     total+=1
-                                    if len(rows)<2000:rows.append({'address':i,'baseline':a,'working':b})
-                            result={'baseline':comparison.name if comparison is not None else 'Opened original','total':total,'rows':rows,'truncated':total>len(rows)}
+                            result={'baseline':comparison.name if comparison is not None else 'Opened original','total':total,'rows':rows,'truncated':total>offset+len(rows),'offset':offset,'limit':limit,'start':start,'end':end,'next_offset':offset+len(rows) if offset+len(rows)<total else None}
                         elif self.path=='/api/hex':
                             start=int(str(data.get('address',0)),0);count=min(1024,max(16,int(data.get('count',256))))
                             if start<0 or start>=len(e.working):raise ValueError('Address outside BIN')
