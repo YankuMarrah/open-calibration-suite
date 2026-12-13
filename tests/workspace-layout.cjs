@@ -8,3 +8,8 @@ assert.throws(()=>L.parse('{',d));assert.throws(()=>L.parse(' '.repeat(1024*1024
 const extra=JSON.parse(JSON.stringify(a));extra.bin='private';extra.windows[0].values=[999];assert.deepEqual(L.validate(extra,d),a);
 assert.deepEqual(L.capture(d,new Map(),null).windows,[]);
 console.log('PASS: layout roundtrip, copied geometry, graph state, raw exclusion, wrong-definition/invalid/oversize refusal and unknown payload removal');
+
+const old=JSON.parse(JSON.stringify(a));delete old.windows[0].graphs[0].allComparisons;delete old.windows[0].graphs[0].hiddenSlots;assert.equal(L.validate(old,d).windows[0].graphs[0].allComparisons,false);
+const multi=JSON.parse(JSON.stringify(a));Object.assign(multi.windows[0].graphs[0],{allComparisons:true,hiddenSlots:[1,4]});assert.deepEqual(L.parse(JSON.stringify(multi),d),multi);
+for(const hiddenSlots of [[0],[5],[1,1],['2'],null]){const invalid=JSON.parse(JSON.stringify(multi));invalid.windows[0].graphs[0].hiddenSlots=hiddenSlots;assert.throws(()=>L.validate(invalid,d));}
+console.log('PASS: backward-compatible overlay preferences, hidden-slot roundtrip and invalid/duplicate slots refusal');
