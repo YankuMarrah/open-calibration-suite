@@ -19,7 +19,7 @@ class ServerTests(unittest.TestCase):
 
     def test_current_assets_and_version(self):
         with urllib.request.urlopen(self.url+'/api/info') as r:
-            info=json.load(r);self.assertEqual(info['version'],'0.9.0');self.assertTrue(info['ready'])
+            info=json.load(r);self.assertEqual(info['version'],'0.10.0');self.assertTrue(info['ready'])
         for name in ['file-workflow.js','appearance.js','app.js','graph.js','window-manager.js','table-tools.js','table-toolbox.js']:
             with urllib.request.urlopen(self.url+'/'+name) as r:self.assertEqual(r.status,200)
         self.assertIn('id="workspace-files"',self.html)
@@ -69,6 +69,12 @@ class ServerTests(unittest.TestCase):
             b=bytearray((ROOT/'examples/demo.bin').read_bytes());b[48]=slot*8
             self.post('compare',{'slot':slot,'bin':base64.b64encode(b).decode(),'name':str(slot)+'.bin'})
         info=self.post('comparisons',{});self.assertEqual(info['active'],4);self.assertEqual(len(info['slots']),4)
+        self.assertNotIn('comparisons',self.post('read',{'key':key}))
+        overlays=self.post('read',{'key':key,'overlays':True})['comparisons']
+        self.assertEqual([c['slot'] for c in overlays],[1,2,3,4])
+        self.assertEqual([c['values'][0] for c in overlays],[2,4,6,8])
+        self.assertEqual([c['raw'][0] for c in overlays],[8,16,24,32])
+        self.assertEqual(self.post('comparisons',{}),info)
         for slot in range(1,5):
             self.post('select-compare',{'slot':slot});f=self.post('read',{'key':key})
             self.assertEqual(f['comparison']['values'][0],slot*2);self.assertEqual(f['comparison']['slot'],slot)
@@ -83,7 +89,7 @@ class ServerTests(unittest.TestCase):
         with self.assertRaises(urllib.error.HTTPError):self.post('select-compare',{'slot':2})
         self.post('undo',{});self.assertEqual(self.post('save',{})['bin'],files['bin'])
         self.post('redo',{});self.assertEqual(self.post('save',{})['bin'],saved)
-        self.post('open',files);self.assertEqual(self.post('comparisons',{}),dict(active=None,slots=[]))
+        self.post('open',files);self.assertEqual(self.post('comparisons',{}),dict(active=None,slots=[]));self.assertEqual(self.post('read',{'key':key,'overlays':True})['comparisons'],[])
 
     def test_difference_paging_ranges_and_readonly(self):
         binary=bytes(4096);encoded=base64.b64encode(binary).decode()

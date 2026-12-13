@@ -15,3 +15,5 @@ The checksum wrapper pins SHA-256 `35e8457c60bc0fa19f170f80bad326f80d96a787a8ec0
 Python and the browser remain user-provided runtimes under their own licenses. The optional pywebview shell is not vendored; any future installer must inventory and include its runtime notices before distribution.
 
 `web/workspace-layout.js` validates portable presentation state against the exact XDF hash and parameter/field IDs. It whitelists output fields, refuses nonfinite geometry, unknown versions/IDs, duplicate entries and oversized imports. It never reads or writes calibration buffers. Restore uses the same editor-opening and geometry-clamping paths as manual windows.
+
+Graph reads opt into all-slot values; ordinary table reads retain the bounded active-comparison response. The same server lock snapshots the working field and up to four read-only comparison fields. Graph visibility is panel presentation state, independent of active-slot selection. Version-1 layouts accept optional all-slot/hidden-slot settings and normalize missing values for older layouts. No file paths or comparison bytes enter layout exports.

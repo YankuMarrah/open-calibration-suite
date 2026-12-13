@@ -66,6 +66,8 @@ def make_server(port=8765):
                         if e is None:raise ValueError('Open XDF and BIN first')
                         if self.path=='/api/read':
                             result=e.read(data['key'])
+                            if data.get('overlays') is True:
+                                result['comparisons']=[dict(slot=slot,name=c.name,values=field['values'],raw=field['raw']) for slot,c in sorted(self.server.comparisons.items()) for field in [c.read(data['key'])]]
                             if self.server.comparison is not None:
                                 compare=self.server.comparison.read(data['key']);result['comparison']={'values':compare['values'],'raw':compare['raw'],'name':self.server.comparison.name,'slot':self.server.active_comparison}
                         elif self.path=='/api/compare':

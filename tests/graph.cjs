@@ -25,3 +25,11 @@ controls[0].children[0].onclick();assert.equal(commits.length,0);
 canvas.onpointerdown({button:0,clientX:30,clientY:215,pointerId:1});canvas.onpointermove({clientX:30,clientY:197.5});canvas.onpointerup();
 assert.equal(commits.length,1);assert.equal(commits[0][0].value,1);assert.deepEqual(working,[0,10]);assert.deepEqual(original,[0,10]);
 console.log('PASS: actual graph control binding, missing comparison disabled, view-only toggle, pointer edit and source immutability');
+
+const multi={...f,comparison:{slot:2,name:'active',values:[10,20],raw:[40,60]},comparisons:[1,2,3,4].map(slot=>({slot,name:'test '+slot,values:[slot,slot*10],raw:[slot+20,slot+40]}))};
+let overlays=G.datasets(multi,[1,2],false,{allComparisons:true});assert.equal(overlays.length,6);assert.equal(new Set(overlays.slice(2).map(s=>s.color)).size,4);assert.match(overlays[3].name,/Slot 2/);
+overlays=G.datasets(multi,[1,2],true,{allComparisons:true,hiddenSlots:[2,4]});assert.deepEqual(overlays.slice(2).map(s=>s.slot),[1,3]);assert.deepEqual(overlays[2].values,[21,41]);
+assert.deepEqual(G.datasets(multi,[1,2],false,{}).slice(2).map(s=>s.slot),[2]);assert.equal(G.datasets(multi,[1,2],false,{allComparisons:true,comparison:false}).length,2);
+assert.deepEqual(G.datasets({...multi,mask:1},[0,1],true,{allComparisons:true})[2].values,[1,10]);
+assert.equal(G.range(G.datasets(multi,[1,2],false,{allComparisons:true,hiddenSlots:[4]})).range,30);
+console.log('PASS: all-slot overlays, unique colors, hidden-slot filtering, active-only fallback, raw/mask source selection and visible-only range');

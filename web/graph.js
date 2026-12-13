@@ -4,7 +4,10 @@ const GraphView={
   const original=rawMode&&!f.mask&&!f.rawOnly?f.originals.map(v=>(v-f.bias)/f.scale):f.originals;
   const series=[{name:'Working',values,color:'#004acb',dash:[]}];
   if(state.original!==false)series.push({name:'Opened original',values:original,color:'#777777',dash:[4,4]});
-  if(state.comparison!==false&&f.comparison)series.push({name:'Comparison',values:rawMode&&!f.mask?f.comparison.raw:f.comparison.values,color:'#c06000',dash:[8,3]});
+  const colors=['#c06000','#9636c7','#14803c','#c12e72'],hidden=state.hiddenSlots||[];
+  const comparisons=state.allComparisons?(f.comparisons||[]):(f.comparison?[f.comparison]:[]);
+  if(state.comparison!==false)for(const c of comparisons){if(state.allComparisons&&hidden.includes(c.slot))continue;series.push({name:c.slot?'Slot '+c.slot+' · '+c.name:'Comparison',values:rawMode&&!f.mask?c.raw:c.values,color:colors[(c.slot||1)-1],dash:[8,3],slot:c.slot});}
+
   return series;
  },
  range(series){let lo=Infinity,hi=-Infinity;for(const s of series)for(const v of s.values){if(Number.isFinite(v)){lo=Math.min(lo,v);hi=Math.max(hi,v);}}return {lo:lo===Infinity?0:lo,range:hi-lo||1};},
@@ -23,13 +26,20 @@ function graph(canvas,f,source,p,rawMode,{safeRun,commit,refresh}){
  function button(label,fn){const b=document.createElement('button');b.textContent=label;b.type='button';b.onclick=fn;bar.append(b);return b;}
  const originalButton=button('Original overlay',()=>{state.original=state.original===false;draw();});
  const compareButton=button('Comparison overlay',()=>{state.comparison=state.comparison===false;draw();});compareButton.disabled=!f.comparison;
+ const loaded=f.comparisons||[],slotButtons=[];
+ const allButton=button('All loaded comparisons',()=>{state.allComparisons=!state.allComparisons;draw();});allButton.disabled=!loaded.length;
+ for(const c of loaded){const b=button('Overlay slot '+c.slot,()=>{const hidden=new Set(state.hiddenSlots||[]);if(hidden.has(c.slot))hidden.delete(c.slot);else hidden.add(c.slot);state.hiddenSlots=[...hidden];draw();});b.title=c.name;slotButtons.push({button:b,slot:c.slot});}
+
  if(surface){button('Zoom in',()=>{state.zoom=Math.min(1.6,(state.zoom||1)+.2);draw();});button('Zoom out',()=>{state.zoom=Math.max(.4,(state.zoom||1)-.2);draw();});button('Reset 3D view',()=>{Object.assign(state,{angle:-.65,tilt:.55,zoom:1});draw();});}
  const legend=document.createElement('span');legend.setAttribute('aria-live','polite');bar.append(legend);canvas.before(bar);
  const project=(index,v)=>GraphView.project(index,v,f.rows,f.cols,state,lo,range);
  function draw(){
   const series=GraphView.datasets(f,values,rawMode,state);({lo,range}=GraphView.range(series));
   originalButton.setAttribute('aria-pressed',String(state.original!==false));compareButton.setAttribute('aria-pressed',String(state.comparison!==false&&!!f.comparison));
-  legend.textContent='Blue: working'+(state.original!==false?' · Gray dashed: original':'')+(state.comparison!==false&&f.comparison?' · Orange dashed: comparison':'')+(surface?' · Zoom '+Math.round((state.zoom||1)*100)+'%':'');
+  allButton.setAttribute('aria-pressed',String(!!state.allComparisons));
+  for(const entry of slotButtons){entry.button.disabled=!state.allComparisons||state.comparison===false;entry.button.setAttribute('aria-pressed',String(state.allComparisons&&state.comparison!==false&&!(state.hiddenSlots||[]).includes(entry.slot)));}
+  legend.textContent=series.map(s=>s.name+(s.slot?' ('+['orange','purple','green','pink'][s.slot-1]+' dashed)':'')).join(' · ')+(surface?' · Zoom '+Math.round((state.zoom||1)*100)+'%':'');
+
   ctx.clearRect(0,0,600,250);ctx.fillStyle=document.body.dataset.theme==='classic'?'#202020':'#cedbec';ctx.font='11px system-ui';ctx.fillText(surface?'Drag to rotate · Shift-drag point to edit':'Drag a point to edit',14,18);
   for(const s of [...series].reverse()){
    ctx.strokeStyle=s.color;ctx.setLineDash(s.dash);
