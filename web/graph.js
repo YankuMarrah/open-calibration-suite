@@ -40,7 +40,7 @@ function graph(canvas,f,source,p,rawMode,{safeRun,commit,refresh}){
   for(const entry of slotButtons){entry.button.disabled=!state.allComparisons||state.comparison===false;entry.button.setAttribute('aria-pressed',String(state.allComparisons&&state.comparison!==false&&!(state.hiddenSlots||[]).includes(entry.slot)));}
   legend.textContent=series.map(s=>s.name+(s.slot?' ('+['orange','purple','green','pink'][s.slot-1]+' dashed)':'')).join(' · ')+(surface?' · Zoom '+Math.round((state.zoom||1)*100)+'%':'');
 
-  ctx.clearRect(0,0,600,250);ctx.fillStyle=document.body.dataset.theme==='classic'?'#202020':'#cedbec';ctx.font='11px system-ui';ctx.fillText(surface?'Drag to rotate · Shift-drag point to edit':'Drag a point to edit',14,18);
+  ctx.clearRect(0,0,600,250);ctx.fillStyle=document.body.dataset.theme!=='dark'?'#202020':'#cedbec';ctx.font='11px system-ui';ctx.fillText(surface?'Drag to rotate · Shift-drag point to edit':'Drag a point to edit',14,18);
   for(const s of [...series].reverse()){
    ctx.strokeStyle=s.color;ctx.setLineDash(s.dash);
    // One-dimensional fields can be stored as either a single row or column.

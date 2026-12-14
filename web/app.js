@@ -137,6 +137,11 @@ function initializeWorkbenchMenus(){
   });
   showTool('Restore workspace layout',[el('p','Choose a saved layout or paste its JSON. The exact XDF must already be loaded. Layouts contain presentation settings only; raw mode, cell selection and calibration bytes are not restored.'),input,box,apply]);
  });
+ action('inspect-ols',async()=>{
+  const input=el('input'),result=el('div');input.type='file';input.accept='.ols';input.setAttribute('aria-label','Choose WinOLS project for read-only inspection');
+  input.onchange=()=>safeRun(async()=>{const file=input.files[0];if(!file)return;if(!file.size||file.size>32*1024*1024)throw Error('Project inspection requires 1 byte to 32 MiB');const data=await api('inspect-ols',{project:base64(new Uint8Array(await file.arrayBuffer()))});result.replaceChildren(el('p',file.name+' · '+data.size+' bytes · SHA-256 '+data.sha256),el('p',data.warning),el('p',data.candidate_count+' candidate symbols'+(data.truncated?' · first 200 shown':'')),el('pre',data.candidate_symbols.map(c=>c.symbol+' · container offset 0x'+c.container_offset.toString(16)).join('\n')));});
+  showTool('WinOLS project inspection (experimental)',[el('p','This does not open a WinOLS project as an editable calibration. Select a local .ols file to inspect bounded candidate metadata; no firmware or map definitions are imported. Your current XDF/BIN session stays intact.'),input,result]);
+ });
  action('find-parameter',async()=>$('search').focus());
  action('table-toolbox',async()=>showTableToolbox());
  for(const [id,operation]of [['interpolate-x','interpolate-x'],['interpolate-y','interpolate-y'],['interpolate-xy','interpolate-xy'],['smooth-cells','smooth']])action(id,async()=>{const {entries,field}=activeSelection();await previewChanges(operation==='smooth'?'Smooth selection (strength 0.5)':operation,TableToolbox.transform(field,entries,operation,0.5));});

@@ -7,9 +7,10 @@ function initializeAppearance({safeRun, refresh, panels, windows}) {
   const storageKey = 'ocs.appearance';
 
   function applyTheme(value, repaint = true) {
-    const theme = value === 'dark' ? 'dark' : 'classic';
+    const theme = ['dark','winols'].includes(value) ? value : 'classic';
     document.body.dataset.theme = theme;
     picker.value = theme;
+    const label=document.getElementById('workbench-label');if(label)label.textContent=theme==='winols'?'WINOLS-INSPIRED WORKBENCH':theme==='dark'?'MODERN WORKBENCH':'CLASSIC WINDOWS WORKBENCH';
     try { localStorage.setItem(storageKey, theme); } catch (_) { /* Preferences are optional. */ }
     if (repaint) safeRun(refresh);
   }
