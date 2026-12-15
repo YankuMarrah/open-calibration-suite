@@ -2,7 +2,7 @@
 
 An offline, local-first binary calibration editor with an original desktop-style workbench: searchable categories, multiple parameter panels, editable tables and axes, switches, curve dragging, rotatable 3D surfaces, original comparisons, bulk selection, undo/redo, edit receipts and separate BIN downloads.
 
-**Local editor 0.10.3.** This is an independent implementation, unaffiliated with TunerPro. Definition storage support does not establish correct firmware semantics, safe settings, or flash readiness. No ECU flashing is implemented.
+**Local editor 0.10.4.** This is an independent implementation, unaffiliated with TunerPro. Definition storage support does not establish correct firmware semantics, safe settings, or flash readiness. No ECU flashing is implemented.
 
 Classic Windows is the main interface we are continuing to develop. The application opens user-selected XDF and BIN files; no demo is loaded automatically. `examples/` contains optional invented fixtures for trying the controls.
 
@@ -32,7 +32,7 @@ File/Edit/Tools menus use the same operations as the toolbar. Each parameter ope
 - Edit a numeric cell and leave the cell to commit. Green cells differ from the original. Original values appear below each cell. Storage rounding is visible in the committed value; this is not a safe tuning range.
 - Click a cell to select it, Shift-click to select a rectangle, or Ctrl/Cmd-click to extend the selection. Set, add or scale selected values as one atomic transaction. Each graph/table/axis uses the same underlying byte buffer, so overlapping views update together.
 - Graph controls toggle original and external comparison overlays independently. Blue is working and gray dashed is original. The active comparison uses its slot color. Enable **All loaded comparisons** to draw every loaded slot, then use **Overlay slot 1–4** to hide individual curves/surfaces. Orange, purple, green and pink dashed traces identify slots 1–4; the legend includes filenames. This only changes graph visibility: tables, differences and copy-from-comparison still use the active slot. Surfaces also have bounded zoom and Reset 3D view; these controls preserve bytes and undo history. Graphs use grid positions rather than physical axis spacing.
-- Drag a curve point vertically. Drag a surface to rotate it; **Shift-drag a point** vertically to change its value. Table editing remains available for precise values.
+- Drag a curve point vertically. Drag a surface to rotate it. **Shift-drag a selected point** vertically to move the selection together. Table editing remains available for precise values.
 - Use Undo/Redo for whole transactions. Save downloads `NAME-edited.bin`; the chosen original is never written. Download the edit receipt separately for byte addresses, requested values, stored values and hashes.
 - Descriptions preserve confidence statements and FR module text. The application does not automatically mark a legacy parameter as verified.
 
@@ -108,7 +108,8 @@ Open a map or curve and choose **Link views**. The editor expands to show a tabl
 - Click a cell or use the arrow keys. Yellow highlights follow the current cell, working point and full byte range. The readout uses zero-based storage row and column numbers, including when display order is reversed. A bulk selection can contain multiple cells, with one current position.
 - Drag across table cells for a rectangle or across hex bytes for a range in file order. Shift-click extends from the anchor. Command-click (Mac) or Ctrl-click (Windows/Linux) toggles individual cells. Select within one field at a time. Cyan marks the group and yellow marks the current cell. Use **Set selected**, **Add to selected** or **Scale selected** for a single undoable group edit.
 - In linked hex, both ends must be in the same field. Partially selected words expand to whole cells, padding is skipped and overlapping ranges are refused. The standalone dump also allows read-only byte selection outside a map.
-- Click a working point to select it. Drag to rotate a surface, Shift-drag a point to edit it, or drag a curve point directly. A matching X or Y axis selection marks the corresponding column or row on a surface.
+- To move a group in 3D, select two or more map values in the table or linked hex dump. **Shift-drag a highlighted point** or drag the cyan **↕ Drag N cells** handle up or down. The preview shows the shared change in displayed units or raw counts. Integer storage snaps the change to whole storage steps. Release for one undoable edit or press **Esc** before releasing to cancel. A rejected value cancels the group.
+- Click a working point to select it. Drag to rotate a surface, Shift-drag an unselected point to edit only that point, or drag a curve point directly. A matching X or Y axis selection marks the corresponding column or row on a surface.
 - Click either byte of a 16-bit value to select that cell. The linked dump follows the current map in 256-byte windows. If multiple cells within that map share the byte, choose the intended match. Use the standalone hex viewer to explore other addresses.
 - Type a value and leave the cell, or release a dragged point. The views refresh from the stored result after rounding. Undo and Redo use the same edit history. The hex dump is read-only.
 

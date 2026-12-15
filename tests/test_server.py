@@ -19,11 +19,33 @@ class ServerTests(unittest.TestCase):
 
     def test_current_assets_and_version(self):
         with urllib.request.urlopen(self.url+'/api/info') as r:
-            info=json.load(r);self.assertEqual(info['version'],'0.10.3');self.assertTrue(info['ready'])
+            info=json.load(r);self.assertEqual(info['version'],'0.10.4');self.assertTrue(info['ready'])
         for name in ['file-workflow.js','appearance.js','app.js','graph.js','window-manager.js','table-tools.js','table-toolbox.js']:
             with urllib.request.urlopen(self.url+'/'+name) as r:self.assertEqual(r.status,200)
         self.assertIn('id="workspace-files"',self.html)
         self.assertIn('id="load-error"',self.html)
+
+    def test_surface_group_transaction(self):
+        files={k:base64.b64encode((ROOT/'examples'/('demo.'+k)).read_bytes()).decode() for k in ('xdf','bin')}
+        surface=next(item for item in self.post('open',files)['items'] if item['title']=='Demo surface')
+        key=next(f['key'] for f in surface['fields'] if f['role']=='z')
+        def binary():
+            return base64.b64decode(self.post('save',{})['bin'])
+        before=binary()
+        values=self.post('read',{'key':key})['values']
+        indices=[0,2,5,7]
+        changes=[{'key':key,'index':i,'value':values[i]+1.5,'mode':'converted'} for i in indices]
+        with self.assertRaises(urllib.error.HTTPError):
+            self.post('edit',{'changes':changes[:-1]+[dict(changes[-1],value=999999)]})
+        self.assertEqual(binary(),before)
+        self.post('edit',{'changes':changes})
+        after=binary()
+        self.assertEqual([i for i,(a,b) in enumerate(zip(before,after)) if a!=b],[16+2*i for i in indices])
+        self.assertEqual(self.post('read',{'key':key})['values'],[v+1.5 if i in indices else v for i,v in enumerate(values)])
+        self.post('undo',{})
+        self.assertEqual(binary(),before)
+        self.post('redo',{})
+        self.assertEqual(binary(),after)
 
     def test_preview_apply_undo_and_stale_refusal(self):
         files={k:base64.b64encode((ROOT/'examples'/('demo.'+ext)).read_bytes()).decode() for k,ext in [('xdf','xdf'),('bin','bin')]}

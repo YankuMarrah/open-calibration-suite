@@ -70,7 +70,7 @@ async function renderPanel(p){
  hexButton.hidden=!!p.linked;
  const toolboxButton=el('button','Table toolbox…');toolboxButton.onclick=()=>{windows.activate(p);$('table-toolbox').click();};tools.append(toolboxButton);
  p.fields.clear();
- for(const [name,op]of [['Set selected','set'],['Add to selected','add'],['Scale selected','scale']]){const b=el('button',name);b.onclick=()=>safeRun(async()=>{if(!p.selected.size)throw Error('Drag over cells or Shift-click to select first');if(!value.value.trim())throw Error('Enter a bulk value');const changes=[];for(const {key,index,current,mode}of p.selected.values())changes.push({key,index,value:op==='set'?Number(value.value):op==='add'?current+Number(value.value):current*Number(value.value),mode});await commit(changes);});tools.append(b);}tools.append(el('small','Drag or Shift-click a range · Ctrl/⌘-click toggles cells · Shift-drag surface point'));
+ for(const [name,op]of [['Set selected','set'],['Add to selected','add'],['Scale selected','scale']]){const b=el('button',name);b.onclick=()=>safeRun(async()=>{if(!p.selected.size)throw Error('Drag over cells or Shift-click to select first');if(!value.value.trim())throw Error('Enter a bulk value');const changes=[];for(const {key,index,current,mode}of p.selected.values())changes.push({key,index,value:op==='set'?Number(value.value):op==='add'?current+Number(value.value):current*Number(value.value),mode});await commit(changes);});tools.append(b);}tools.append(el('small','Drag or Shift-click a range · Ctrl/⌘-click toggles cells · Shift-drag selected surface points'));
  const nodes=[head,meta,desc,tools];for(const warning of p.item.warnings)nodes.push(el('div',warning,'error'));
  for(const descriptor of [...p.item.fields].sort((a,b)=>(a.role==='z'?-1:0)-(b.role==='z'?-1:0))){const area=el('div',undefined,'field');nodes.push(area);if(descriptor.error){area.append(el('div',descriptor.role+': '+descriptor.error+(descriptor.labels?.length?' · labels: '+descriptor.labels.join(', '):''),'error'));continue;}
  let f;try{f=await api('read',{key:descriptor.key,overlays:!!graphVisible});}catch(e){area.append(el('div',descriptor.role+': '+e.message,'error'));continue;}
@@ -116,7 +116,7 @@ async function renderPanel(p){
  table.hidden=!p.linked&&p.showGraph&&f.role==='z';area.append(table);
  if(graphVisible&&f.rows*f.cols>1&&!['x','y'].includes(f.role)){
   const canvas=el('canvas');canvas.width=600;canvas.height=250;
-  canvas.setAttribute('aria-label',f.rows>1&&f.cols>1?'Rotatable 3D surface; Shift-drag a point to edit':'Draggable 2D curve');
+  canvas.setAttribute('aria-label',f.rows>1&&f.cols>1?'Rotatable 3D surface; Shift-drag a selected point to move the group':'Draggable 2D curve');
   (p.linked?plot:area).append(canvas);
   p.redraw=graph(canvas,f,values,p,rawMode,{safeRun,commit,refresh,onSelect:index=>pickCell(p,f,index)});
  }

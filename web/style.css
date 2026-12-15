@@ -128,3 +128,8 @@ body[data-theme="winols-classic"] td input.selected{background:#2678a5;color:#ff
 .field td.range-preview input,.hex-grid .hex-row .hex-byte.range-preview{
  background:#b5f6ff!important;color:#00132b!important;outline:1px solid #0089aa!important
 }
+.graph-controls .surface-grip{touch-action:none;user-select:none;-webkit-user-select:none}
+.graph-controls .surface-grip:enabled{
+ cursor:ns-resize;background:#7eeaff!important;color:#041b36!important;border:1px solid #0b7497!important;font-weight:bold
+}
+.graph-controls .surface-grip:active:enabled{background:#ffe340!important}

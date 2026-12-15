@@ -70,3 +70,70 @@ assert.equal(arcs.filter(a=>a.r===4).length,2);
 assert.equal(arcs.filter(a=>a.r===6).length,0);
 assert.equal(writes.length,1);
 console.log('PASS: multiple graph selections and toggling the current point off without writing');
+
+// Exercise Shift-drag and the grip against real canvas projections. Index 1
+// stays unselected, and axis cells are never part of a surface edit.
+const keys=new Map();
+document.addEventListener=(name,fn)=>keys.set(name,fn);
+document.removeEventListener=name=>keys.delete(name);
+function groupFixture({rawMode=false,disabled=false}={}){
+ const commits=[],picks=[],arcs=[],hints=[];
+ const ctx=new Proxy({arc:(x,y,r)=>arcs.push({x,y,r}),fillText:t=>hints.push(t)},{get:(o,k)=>o[k]||noop});
+ const mesh={...canvas,getContext:()=>ctx};
+ const working=[2,4,6,8],field={...surfaceField,disabled,scale:.5,bias:0,originals:rawMode?[1,2,3,4]:[2,4,6,8],flags:2};
+ const selected=new Map([0,2,3].map(index=>['m:z:'+index,{key:'m:z',index}]));
+ selected.set('m:x:0',{key:'m:x',index:0});
+ const panel={graphs:new Map(),selected};
+ box.graph(mesh,field,working,panel,rawMode,{
+  safeRun:fn=>fn(),commit:async c=>commits.push(Array.from(c,v=>({...v}))),refresh:noop,
+  onSelect:index=>{picks.push(index);selected.clear();}
+ });
+ const grip=controls.at(-1).children.find(b=>b.className==='surface-grip');
+ grip.setPointerCapture=noop;
+ const start={clientX:arcs[2].x,clientY:arcs[2].y,button:0,shiftKey:true,pointerId:7};
+ return {mesh,working,selected,commits,picks,arcs,hints,grip,start};
+}
+{
+ const {mesh,working,selected,commits,picks,arcs,hints,grip,start}=groupFixture();
+ assert.equal(grip.textContent,'↕ Drag 3 cells');
+ mesh.onpointerdown(start);
+ mesh.onpointermove({...start,clientY:start.clientY-9});
+ mesh.onpointermove({...start,clientY:start.clientY-29});
+ assert.equal(commits.length,0);
+ assert.match(hints.at(-1),/3 cells · Δ \+1.5/);
+ const points=arcs.filter(pt=>pt.r===3);
+ for(let i=0;i<4;i++)assert(Math.abs(points[i].y-points.at(i-4).y-(i===1?0:28.75))<1e-8);
+ mesh.onpointerup(start);mesh.onlostpointercapture(start);
+ assert.equal(commits.length,1);
+ assert.deepEqual(commits[0].map(c=>[c.index,c.value,c.mode]),[[0,3.5,'converted'],[2,7.5,'converted'],[3,9.5,'converted']]);
+ assert.deepEqual(working,[2,4,6,8]);assert.equal(selected.size,4);assert.deepEqual(picks,[]);
+ assert.equal(keys.size,0);
+}
+{
+ const {grip,start,commits,mesh}=groupFixture({rawMode:true});
+ for(const cancel of ['escape','onpointercancel','onlostpointercapture']){
+  grip.onpointerdown(start);grip.onpointermove({...start,clientY:start.clientY+58});
+  if(cancel==='escape')keys.get('keydown')({key:'Escape'});else grip[cancel](start);
+  grip.onpointerup(start);
+ }
+ grip.onpointerdown(start);grip.onpointermove({...start,clientY:start.clientY+4});grip.onpointerup(start);
+ assert.equal(commits.length,0);
+ grip.onpointerdown(start);grip.onpointermove({...start,clientY:start.clientY+58});grip.onpointerup(start);
+ assert.deepEqual(commits[0].map(c=>[c.index,c.value,c.mode]),[[0,-1,'raw'],[2,3,'raw'],[3,5,'raw']]);
+ assert.equal(commits.length,1);
+}
+{
+ const {mesh,grip,start,commits}=groupFixture({disabled:true});
+ assert.equal(grip.disabled,true);
+ mesh.onpointerdown(start);mesh.onpointermove({...start,clientY:start.clientY-30});mesh.onpointerup(start);
+ assert.equal(commits.length,0);
+}
+{
+ const {mesh,start,arcs,commits,picks}=groupFixture();
+ const outside={...start,clientX:arcs[1].x,clientY:arcs[1].y};
+ mesh.onpointerdown(outside);mesh.onpointermove({...outside,clientY:outside.clientY-20});mesh.onpointerup(outside);
+ assert.deepEqual(picks,[1]);assert.deepEqual(commits[0].map(c=>c.index),[1]);
+}
+assert.equal(G.snapDelta(-.25,{flags:0,scale:-.5},false),-.5);
+assert.equal(G.snapDelta(.375,{flags:0x10000,scale:1},true),.375);
+console.log('PASS: grouped surface preview, single commit, reverse raw grip, snap, escape, lost capture, disabled field and isolated edits');
