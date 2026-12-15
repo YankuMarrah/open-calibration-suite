@@ -16,3 +16,9 @@ work/
 
 *.ols
 *.kp
+
+ocs-project.json
+project.json
+checksum-profile.json
+current.json
+edit-policy-*.json

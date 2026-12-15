@@ -13,6 +13,8 @@ def check():
     errors=[]
     for p in files():
         relative=p.relative_to(ROOT).as_posix();data=p.read_bytes()
+        if p.name in {'ocs-project.json','project.json','checksum-profile.json','current.json'} or p.name.startswith('edit-policy-'):
+            errors.append(relative+': local project data')
         if p.suffix.lower() in {'.bin','.xdf'} and relative not in {'examples/demo.bin','examples/demo.xdf'}:errors.append(relative+': unexpected calibration file')
         if p.suffix.lower() in {'.pdf','.zip','.exe','.dll','.dylib','.so','.ols','.kp'}:errors.append(relative+': unexpected artifact')
         if b'\0' in data and relative!='examples/demo.bin':errors.append(relative+': unexpected binary content')

@@ -2,7 +2,7 @@
 
 An offline, local-first binary calibration editor with an original desktop-style workbench: searchable categories, multiple parameter panels, editable tables and axes, switches, curve dragging, rotatable 3D surfaces, original comparisons, bulk selection, undo/redo, edit receipts and separate BIN downloads.
 
-**Local editor 0.10.4.** This is an independent implementation, unaffiliated with TunerPro. Definition storage support does not establish correct firmware semantics, safe settings, or flash readiness. No ECU flashing is implemented.
+**Local editor 0.10.5.** This is an independent implementation, unaffiliated with TunerPro. Definition storage support does not establish correct firmware semantics, safe settings, or flash readiness. No ECU flashing is implemented.
 
 Classic Windows is the main interface we are continuing to develop. The application opens user-selected XDF and BIN files; no demo is loaded automatically. `examples/` contains optional invented fixtures for trying the controls.
 
@@ -19,6 +19,14 @@ On Windows use `py -3` instead of `python3`. The browser opens a loopback-only l
 An optional native window is available with `pip install pywebview` followed by `python3 -m ocs.server --desktop`. This shell is untested in this release; browser mode is the tested delivery. Windows execution and native installer signing are not yet tested. No precompiled native executables are included.
 
 Do not open `web/index.html` directly or use Dropbox's HTML preview as the editor. Run the launcher from the extracted folder on your laptop. A direct-file opening now shows instructions instead of leaving nonworking file controls. Dropbox mobile can display screenshots and files; the Python-backed editor runs on the laptop.
+
+## Open latest project
+
+Choose **File → Open latest project** or the matching toolbar button. Each click reads the latest validated release from the registered local project. The filenames and revision appear above the editor. The original BIN stays unchanged. **Save edited BIN** creates a separate download. Loading a project asks before discarding unsaved edits. Failed verification leaves the current workspace open.
+
+**Reload selected files** reopens the pair already selected. **Open latest project** checks for a new published revision. Neither action scans Downloads or chooses a BIN by date. Selecting a file manually returns to ordinary file mode and clears the project profile. The other selected file remains available.
+
+The initial supported publisher is the SW0003 definition project. Its exact original, reviewed fields and checksum settings are local. The Suite displays per-field warnings and the original checksum result. Its separate repair command enforces the registered engine, checksum profile and protected bits. See [local registration](docs/project.md). Generic XDF and BIN selection works without registration.
 
 ## Appearance
 
@@ -54,7 +62,7 @@ There is no hardware communication in this release. See the [feature coverage an
 
 ## Checksum plugin
 
-The inherited ME7 SW0003 engine is optional and unchanged. It is **not universal** and XDF checksum/plugin entries are not executed. Import your locally held validated v37 `checksum-profile.json` using **Checksum profile**. The app pins the exact profile file hash, requires the exact original BIN hash, and refuses protected code/layout changes before repair. An edited baseline or another ECU is refused.
+The inherited ME7 SW0003 engine is optional and unchanged. It is **not universal** and XDF checksum/plugin entries are not executed. For manual file selection, import your locally held validated v37 `checksum-profile.json` using **Checksum profile**. The app pins the exact profile file hash, requires the exact original BIN hash, and refuses protected code/layout changes before repair. An edited baseline or another ECU is refused.
 
 **Verify / repair copy** verifies the current buffer; when necessary it downloads a separately named checksummed BIN plus a checksum receipt. It does not replace the working buffer or original. The locally tested reference original itself did not pass all checksum checks; repair was tested on a separate copy. Passing 72 measured checks does not certify hardware behavior. See [checksum provenance](docs/architecture.md).
 
