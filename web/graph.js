@@ -16,6 +16,12 @@ const GraphView={
   const r=Math.floor(index/cols),c=index%cols,z=(v-lo)/range*115,zoom=state.zoom||1,x=(c/(cols-1)-.5)*220,y=(r/(rows-1)-.5)*190;
   return{x:300+(x*Math.cos(state.angle)-y*Math.sin(state.angle))*zoom,y:140+((x*Math.sin(state.angle)+y*Math.cos(state.angle))*state.tilt-z)*zoom};
  },
+ // Snap one shared displacement, so individual cells cannot round in opposite directions.
+ snapDelta(delta,f,rawMode){
+  if(f.flags&0x10000)return delta;
+  const step=rawMode?1:Math.abs(f.scale);
+  return Math.sign(delta)*Math.round(Math.abs(delta)/step)*step;
+ },
  delta(dy,range,surface,state){return dy*range/(surface?115*(state.zoom||1):175);}
 };
 if(typeof module!=='undefined')module.exports=GraphView;
@@ -31,6 +37,12 @@ function graph(canvas,f,source,p,rawMode,{safeRun,commit,refresh,onSelect}){
  for(const c of loaded){const b=button('Overlay slot '+c.slot,()=>{const hidden=new Set(state.hiddenSlots||[]);if(hidden.has(c.slot))hidden.delete(c.slot);else hidden.add(c.slot);state.hiddenSlots=[...hidden];draw();});b.title=c.name;slotButtons.push({button:b,slot:c.slot});}
 
  if(surface){button('Zoom in',()=>{state.zoom=Math.min(1.6,(state.zoom||1)+.2);draw();});button('Zoom out',()=>{state.zoom=Math.max(.4,(state.zoom||1)-.2);draw();});button('Reset 3D view',()=>{Object.assign(state,{angle:-.65,tilt:.55,zoom:1});draw();});}
+ const handle=surface?button('↕ Drag selection',null):null;
+ if(handle){
+  handle.className='surface-grip';
+  handle.title='Drag up or down to move selected cells together. Escape cancels.';
+ }
+ const group=()=>surface&&p.selected?[...p.selected.values()].filter(cell=>cell.key===f.key).map(cell=>cell.index):[];
  const legend=document.createElement('span');legend.setAttribute('aria-live','polite');bar.append(legend);canvas.before(bar);
  const project=(index,v)=>{
   const q=GraphView.project(index,v,f.rows,f.cols,state,lo,range);
@@ -39,13 +51,27 @@ function graph(canvas,f,source,p,rawMode,{safeRun,commit,refresh,onSelect}){
   return q;
  };
  function draw(){
-  const series=GraphView.datasets(f,values,rawMode,state);({lo,range}=GraphView.range(series));
+  const series=GraphView.datasets(f,values,rawMode,state);
+  // Hold the projection steady until release, including when the whole map moves.
+  if(!drag||drag.rotate)({lo,range}=GraphView.range(series));
+  if(handle){
+   const count=group().length;
+   handle.disabled=f.disabled||count<2;
+   handle.textContent=count<2?'↕ Drag selection':'↕ Drag '+count+' cells';
+  }
   originalButton.setAttribute('aria-pressed',String(state.original!==false));compareButton.setAttribute('aria-pressed',String(state.comparison!==false&&!!f.comparison));
   allButton.setAttribute('aria-pressed',String(!!state.allComparisons));
   for(const entry of slotButtons){entry.button.disabled=!state.allComparisons||state.comparison===false;entry.button.setAttribute('aria-pressed',String(state.allComparisons&&state.comparison!==false&&!(state.hiddenSlots||[]).includes(entry.slot)));}
   legend.textContent=series.map(s=>s.name+(s.slot?' ('+['orange','purple','green','pink'][s.slot-1]+' dashed)':'')).join(' · ')+(surface?' · Zoom '+Math.round((state.zoom||1)*100)+'%':'');
 
-  ctx.clearRect(0,0,600,250);ctx.fillStyle=document.body.dataset.theme!=='dark'?'#202020':'#cedbec';ctx.font='11px system-ui';ctx.fillText(surface?'Click to select · Drag to rotate · Shift-drag to edit':'Click to select · Drag a point to edit',14,18);
+  ctx.clearRect(0,0,600,250);ctx.fillStyle=document.body.dataset.theme!=='dark'?'#202020':'#cedbec';ctx.font='11px system-ui';
+  let hint=surface?'Drag to rotate · Shift-drag a point to edit':'Click to select · Drag a point to edit';
+  if(handle&&!handle.disabled)hint='Drag to rotate · Shift-drag a selected point to move the group';
+  if(drag?.cells?.length>1){
+   const amount=Number(drag.delta.toPrecision(6));
+   hint=drag.cells.length+' cells · Δ '+(amount>0?'+':'')+amount+' '+(rawMode?'raw':f.units||'')+' · Esc cancels';
+  }
+  ctx.fillText(hint,14,18);
   for(const s of [...series].reverse()){
    ctx.strokeStyle=s.color;ctx.setLineDash(s.dash);
    // One-dimensional fields can be stored as either a single row or column.
@@ -84,43 +110,80 @@ function graph(canvas,f,source,p,rawMode,{safeRun,commit,refresh,onSelect}){
    }
   }
  }
- const coord=e=>{const r=canvas.getBoundingClientRect();return{x:(e.clientX-r.left)*600/r.width,y:(e.clientY-r.top)*250/r.height};};
+ function begin(e,target,indices,rotate=false,point=null){
+  const rect=canvas.getBoundingClientRect();
+  drag={id:e.pointerId,target,x:e.clientX,y:e.clientY,sx:600/rect.width,sy:250/rect.height,
+   rotate,point,angle:state.angle,tilt:state.tilt,range,delta:0,
+   cells:indices.map(index=>({index,old:values[index]}))};
+  target.setPointerCapture(e.pointerId);
+  document.addEventListener?.('keydown',escape,true);
+  draw();
+ }
  canvas.onpointerdown=e=>{
   if(e.button!==0||drag)return;
-  const q=coord(e);
-  let nearest=0,distance=Infinity;
+  const rect=canvas.getBoundingClientRect();
+  const x=(e.clientX-rect.left)*600/rect.width,y=(e.clientY-rect.top)*250/rect.height;
+  let nearest=null,distance=12;
   points.forEach((pt,i)=>{
-   const d=Math.hypot(pt.x-q.x,pt.y-q.y);
-   if(d<distance){distance=d;nearest=i;}
+   const d=Math.hypot(pt.x-x,pt.y-y);
+   if(d<=distance){distance=d;nearest=i;}
   });
-  const rotate=surface&&!e.shiftKey;
-  if(!rotate&&distance>12)return;
-  drag={...q,index:nearest,hit:distance<=12,old:values[nearest],range,rotate,angle:state.angle,tilt:state.tilt,id:e.pointerId};
-  canvas.setPointerCapture(e.pointerId);
-  if(!rotate)onSelect?.(nearest);
+  if(surface&&!e.shiftKey){begin(e,canvas,[],true,nearest);return;}
+  if(nearest===null)return;
+  const indices=group();
+  if(indices.length>1&&indices.includes(nearest)){
+   begin(e,canvas,indices);
+  }else{
+   onSelect?.(nearest);
+   begin(e,canvas,[nearest]);
+  }
  };
- canvas.onpointermove=e=>{
+ if(handle)handle.onpointerdown=e=>{
+  if(e.button!==0||drag||handle.disabled)return;
+  const indices=group();
+  if(indices.length>1)begin(e,handle,indices);
+ };
+ function move(e){
   if(!drag||e.pointerId!==undefined&&drag.id!==e.pointerId)return;
-  const q=coord(e);
-  if(!drag.moved&&Math.hypot(q.x-drag.x,q.y-drag.y)<3)return;
+  const dx=(e.clientX-drag.x)*drag.sx,dy=(drag.y-e.clientY)*drag.sy;
+  if(!drag.moved&&(drag.rotate?Math.hypot(dx,dy):Math.abs(dy))<3)return;
   drag.moved=true;
   if(drag.rotate){
-   state.angle=drag.angle+(q.x-drag.x)/150;
-   state.tilt=Math.max(.1,Math.min(1,drag.tilt+(q.y-drag.y)/200));
-  }else if(!f.disabled)values[drag.index]=drag.old+GraphView.delta(drag.y-q.y,drag.range,surface,state);
+   state.angle=drag.angle+dx/150;
+   state.tilt=Math.max(.1,Math.min(1,drag.tilt-dy/200));
+  }else if(!f.disabled){
+   const delta=GraphView.delta(dy,drag.range,surface,state);
+   drag.delta=drag.cells.length>1||rawMode?GraphView.snapDelta(delta,f,rawMode):delta;
+   for(const {index,old} of drag.cells)values[index]=old+drag.delta;
+  }
   draw();
- };
- canvas.onpointerup=e=>{
+ }
+ function finish(e,cancel=false){
   if(!drag||e?.pointerId!==undefined&&drag.id!==e.pointerId)return;
   const d=drag;drag=null;
-  if(d.rotate){if(!d.moved&&d.hit)onSelect?.(d.index);return;}
-  if(f.disabled||values[d.index]===d.old)return;
+  document.removeEventListener?.('keydown',escape,true);
+  if(d.target.hasPointerCapture?.(d.id))d.target.releasePointerCapture(d.id);
+  if(cancel||canvas.isConnected===false){
+   for(const {index,old} of d.cells)values[index]=old;
+   draw();return;
+  }
+  if(d.rotate){if(!d.moved&&d.point!==null)onSelect?.(d.point);return;}
+  if(f.disabled||!d.delta){draw();return;}
+  const changes=d.cells.map(({index})=>({key:f.key,index,value:values[index],mode:rawMode?'raw':'converted'}));
   safeRun(async()=>{
-   try{await commit([{key:f.key,index:d.index,value:values[d.index],mode:rawMode?'raw':'converted'}]);}
-   catch(e){await refresh();throw e;}
+   if(canvas.isConnected===false)return;
+   try{
+    if(changes.some(c=>!Number.isFinite(c.value)))throw Error('Non-finite graph value');
+    await commit(changes);
+   }catch(e){await refresh();throw e;}
   });
- };
- canvas.onpointercancel=()=>{if(!drag)return;values[drag.index]=drag.old;drag=null;draw();};
+ }
+ function escape(e){if(e.key==='Escape')finish(null,true);}
+ for(const target of [canvas,handle].filter(Boolean)){
+  target.onpointermove=move;
+  target.onpointerup=e=>finish(e);
+  target.onpointercancel=target.onlostpointercapture=e=>finish(e,true);
+ }
  draw();
  return draw;
 }

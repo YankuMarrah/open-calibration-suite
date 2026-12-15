@@ -95,3 +95,9 @@ In-app browser: selected WinOLS-inspired mode and visually inspected the origina
 In the browser, a synthetic 16-bit cell changed from 10 to 15 and its bytes from 28 00 to 32 00 in hex. The surface marker moved with it. Undo and Redo restored the corresponding cell and byte values. Clicking a surface point selected the cell, clicking the second byte selected the full word, and an axis byte selected the axis cell. A local read-only check in Chrome confirmed selection across hex pages on a 16×16 map. No private screenshot or calibration input is included. Native Windows UI remains untested.
 
 Range tests cover reverse and column-major selection, partial words, gap exclusion, mixed-field refusal and multiple graph markers. In the browser, a 2×3 drag selected six cells and twelve bytes. Reverse hex drag selected four words. Shift-click and Command-click changed the group. Adding 3 to two sample cells, undoing and redoing preserved all four highlighted bytes and the two selected cells. The separate hex dump also selected unmapped bytes without an edit.
+
+## Version 0.10.4 grouped 3D edits
+
+The canvas tests exercise Shift-drag on a non-contiguous group, projection stability, exclusion of axis entries, the single-point path, raw integer and floating-point increments, cancellation, capture loss and disabled storage. A synthetic HTTP test checks refusal of a group with one invalid value, byte preservation, one-step Undo and Redo.
+
+In the browser, the WinOLS Classic handle raised six sample values by 5. The table and hex dump retained the six cells and twelve selected bytes. One Undo restored the original data, Redo reapplied it and dragging back down restored the values. Plain rotation left them unchanged. A second drag lowered three cells selected via hex by 5. UI tests used synthetic files. Shift-drag itself was tested with simulated canvas pointer events. Native Windows UI testing remains outstanding.
