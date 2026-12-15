@@ -118,3 +118,13 @@ body[data-theme="winols-classic"] td input.selected{background:#2678a5;color:#ff
  .linked-plot canvas{min-height:130px}
  .linked-content .tools{gap:2px}
 }
+
+/* Selection follows whole stored cells, even when a byte was the drag target. */
+.hex-row,.field td{user-select:none;-webkit-user-select:none}
+.field td input.selected:not(.linked-cell),.hex-grid .hex-byte.byte-selected:not(.cursor){
+ background:#7eeaff!important;color:#041b36!important;outline:1px solid #0b7497!important;outline-offset:-1px
+}
+.field td input.modified.selected,.hex-grid .hex-byte.changed.byte-selected{text-decoration:underline}
+.field td.range-preview input,.hex-grid .hex-row .hex-byte.range-preview{
+ background:#b5f6ff!important;color:#00132b!important;outline:1px solid #0089aa!important
+}

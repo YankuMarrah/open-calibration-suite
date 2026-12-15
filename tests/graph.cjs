@@ -60,3 +60,13 @@ const count=picks.length;
 mesh.onpointerdown(down);mesh.onpointermove({...down,clientX:pt.x+40});mesh.onpointerup(down);
 assert.equal(picks.length,count);assert.equal(writes.length,1);
 console.log('PASS: point selection, marker, cancellation, rotation and single surface commit');
+
+surfacePanel.selected=new Map([0,1,2].map(index=>['m:z:'+index,{key:'m:z',index}]));
+arcs.length=0;draw();
+assert.equal(arcs.filter(a=>a.r===4).length,2);
+assert.equal(arcs.filter(a=>a.r===6).length,1);
+surfacePanel.selected.delete('m:z:2');arcs.length=0;draw();
+assert.equal(arcs.filter(a=>a.r===4).length,2);
+assert.equal(arcs.filter(a=>a.r===6).length,0);
+assert.equal(writes.length,1);
+console.log('PASS: multiple graph selections and toggling the current point off without writing');

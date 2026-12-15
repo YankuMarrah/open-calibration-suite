@@ -54,20 +54,28 @@ function graph(canvas,f,source,p,rawMode,{safeRun,commit,refresh,onSelect}){
    for(const path of paths){ctx.beginPath();path.forEach((i,j)=>{const q=project(i,s.values[i]);if(j)ctx.lineTo(q.x,q.y);else ctx.moveTo(q.x,q.y);});ctx.stroke();}
   }
   ctx.setLineDash([]);points=values.map((v,i)=>project(i,v));ctx.fillStyle='#c50000';for(const q of points){ctx.beginPath();ctx.arc(q.x,q.y,3,0,Math.PI*2);ctx.fill();}
-  // An axis cell selects the corresponding line when its length matches.
-  if(p.cursor && p.cursor.key!==f.key){
-   const axis=p.fields?.get(p.cursor.key);
-   const column=axis?.role==='x',length=column?f.cols:f.rows;
-   if(axis&&['x','y'].includes(axis.role)&&axis.rows*axis.cols===length){
-    ctx.strokeStyle='#df8c00';ctx.lineWidth=3;ctx.beginPath();
-    for(let i=0;i<(column?f.rows:f.cols);i++){
-     const pt=points[column?i*f.cols+p.cursor.index:p.cursor.index*f.cols+i];
-     if(i)ctx.lineTo(pt.x,pt.y);else ctx.moveTo(pt.x,pt.y);
+  // A selected axis value marks the full matching row or column.
+  const selected=p.selected?p.selected.values():(p.cursor?[p.cursor]:[]);
+  for(const {key,index} of selected){
+   const active=p.cursor?.key===key&&p.cursor.index===index;
+   if(key===f.key){
+    const pt=points[index];
+    if(!active&&pt){
+     ctx.beginPath();ctx.arc(pt.x,pt.y,4,0,2*Math.PI);
+     ctx.fillStyle='#50e4ff';ctx.fill();ctx.strokeStyle='#052750';ctx.stroke();
     }
-    ctx.stroke();ctx.lineWidth=1;
+    continue;
    }
+   const axis=p.fields?.get(key),column=axis?.role==='x';
+   if(!axis||!['x','y'].includes(axis.role)||axis.rows*axis.cols!==(column?f.cols:f.rows))continue;
+   ctx.strokeStyle=active?'#df8c00':'#009ebd';ctx.lineWidth=3;ctx.beginPath();
+   for(let i=0;i<(column?f.rows:f.cols);i++){
+    const pt=points[column?i*f.cols+index:index*f.cols+i];
+    if(i)ctx.lineTo(pt.x,pt.y);else ctx.moveTo(pt.x,pt.y);
+   }
+   ctx.stroke();ctx.lineWidth=1;
   }
-  if(p.cursor?.key===f.key){
+  if(p.cursor?.key===f.key&&(!p.selected||p.selected.has(f.key+':'+p.cursor.index))){
    const q=points[p.cursor.index];
    if(q){
     ctx.beginPath();ctx.arc(q.x,q.y,6,0,2*Math.PI);

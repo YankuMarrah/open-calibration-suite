@@ -13,3 +13,25 @@ console.log('PASS: rectangular selection, reverse selection, TSV copy, paste off
 assert.throws(()=>tools.paste('1\t\t2',field,0),/finite|exceeds/);
 assert.throws(()=>tools.paste('1, ,2',field,0),/finite|exceeds/);
 assert.throws(()=>tools.paste('1\t',field,0),/finite/);
+
+// Exercise delegated pointer events and post-drag click suppression.
+const vm=require('node:vm'),fs=require('node:fs'),handlers={},preview=new Set(),drags=[];
+const nodes=[0,1,2,3].map(i=>({i,closest(){return this;},classList:{add:()=>preview.add(i),remove:()=>preview.delete(i)}}));
+const root={isConnected:true,addEventListener:(name,fn)=>handlers[name]=fn,contains:n=>nodes.includes(n),querySelectorAll:()=>nodes};
+const document={...root,elementFromPoint:x=>nodes[x],removeEventListener:name=>delete handlers[name]};
+const box={document};vm.runInNewContext(fs.readFileSync('web/table-tools.js','utf8'),box);
+box.bindRangeDrag(root,'td',n=>n.i,(a,b)=>tools.range(a,b,2),(a,b,e)=>drags.push([a,b,e.metaKey]));
+const down={target:nodes[0],button:0,pointerId:1,metaKey:true};
+const end={pointerId:1,clientX:3,type:'pointerup'};
+handlers.pointerdown(down);handlers.pointermove(end);
+assert.deepEqual([...preview],[0,1,2,3]);assert.equal(drags.length,0);
+handlers.pointercancel({...end,type:'pointercancel'});
+assert.equal(preview.size,0);assert.equal(drags.length,0);
+handlers.pointerdown(down);handlers.pointerup(end);
+assert.deepEqual(drags,[[0,3,true]]);assert.equal(preview.size,0);assert.equal(handlers.pointermove,undefined);
+let suppressed=0;
+const click={detail:1,preventDefault:()=>suppressed++,stopImmediatePropagation:()=>{}};
+handlers.click(click);handlers.click(click);assert.equal(suppressed,1);
+handlers.pointerdown(down);handlers.pointerup({...end,clientX:0});handlers.click(click);
+assert.equal(suppressed,1);assert.equal(drags.length,1);
+console.log('PASS: range preview, cancellation, modifier, release, click suppression and normal clicks');
