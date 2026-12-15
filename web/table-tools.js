@@ -26,3 +26,44 @@ const TableTools={
   }
 };
 if(typeof module!=='undefined')module.exports=TableTools;
+
+// Preview on drag, apply once on release. Simple clicks retain native input editing.
+function bindRangeDrag(root, selector, read, range, apply){
+ let suppress=false;
+ root.addEventListener('click',event=>{
+  if(!suppress||!event.detail)return;
+  event.preventDefault();event.stopImmediatePropagation();suppress=false;
+ },true);
+ root.addEventListener('pointerdown',event=>{
+  suppress=false;
+  const start=event.target.closest(selector);
+  if(!start||event.button!==0||event.isPrimary===false||event.pointerType==='touch')return;
+  const first=read(start),id=event.pointerId;
+  let last=first,preview=[],moved=false;
+  const clear=()=>{for(const n of preview)n.classList.remove('range-preview');preview=[];};
+  function move(e){
+   if(e.pointerId!==id)return;
+   const end=document.elementFromPoint(e.clientX,e.clientY)?.closest(selector);
+   if(!end||!root.contains(end))return;
+   const value=read(end);
+   if(value===last)return;
+   last=value;moved=true;suppress=true;clear();
+   const included=new Set(range(first,last));
+   for(const node of root.querySelectorAll(selector)){
+    if(included.has(read(node))){node.classList.add('range-preview');preview.push(node);}
+   }
+  }
+  function finish(e){
+   if(e.pointerId!==id)return;
+   if(e.type==='pointerup')move(e);
+   clear();
+   document.removeEventListener('pointermove',move,true);
+   document.removeEventListener('pointerup',finish,true);
+   document.removeEventListener('pointercancel',finish,true);
+   if(moved&&e.type==='pointerup'&&root.isConnected)apply(first,last,event);
+  }
+  document.addEventListener('pointermove',move,true);
+  document.addEventListener('pointerup',finish,true);
+  document.addEventListener('pointercancel',finish,true);
+ });
+}

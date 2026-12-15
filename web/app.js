@@ -46,6 +46,9 @@ async function refresh(){for(const p of panels.values())await renderPanel(p);}
 async function commit(changes){const receipt=await api('edit',{changes});report(receipt);await refresh();}
 async function renderPanel(p){
  if(p.utility)return renderHexWindow(p);
+ p.redraw=null;p.hexBox=null;p.hexGrid=null;p.readout=null;
+ const plot=el('div',undefined,'linked-plot');
+ const graphVisible=p.showGraph||p.linked;
  const head=el('h2',p.item.title),controls=el('span',undefined,'window-controls');
  for(const [action,label,symbol]of [['minimize','Minimize','_'],['maximize','Maximize / restore','□'],['close','Close','×']]){
   const button=el('button',symbol);button.title=label+' '+p.item.title;button.setAttribute('aria-label',label+' '+p.item.title);button.dataset.windowAction=action;
@@ -57,13 +60,20 @@ async function renderPanel(p){
  desc.append(el('summary','Description / confidence / FR modules'),el('div',p.item.description));
  const hexButton=el('button','Hex dump');hexButton.onclick=()=>safeRun(()=>openHexWindow(p.item));
  const tools=el('div',undefined,'tools'),value=el('input');value.type='number';value.step='any';value.placeholder='Value';value.setAttribute('aria-label','Bulk edit value');tools.append(value,hexButton);
- const graphButton=el('button',p.showGraph?'Show table':'Show graph');graphButton.onclick=()=>{p.showGraph=!p.showGraph;safeRun(()=>renderPanel(p));};tools.append(graphButton);
+ const graphButton=el('button',p.showGraph?'Show table':'Show graph');graphButton.onclick=()=>{p.showGraph=!p.showGraph;safeRun(()=>renderPanel(p));};graphButton.hidden=!!p.linked;
+ tools.append(graphButton);
+ const linkButton=el('button',p.linked?'Unlink views':'Link views');
+ linkButton.title='Show the table, graph and hex dump together';
+ linkButton.setAttribute('aria-pressed',String(!!p.linked));
+ linkButton.onclick=()=>safeRun(()=>toggleLinked(p));
+ tools.append(linkButton);
+ hexButton.hidden=!!p.linked;
  const toolboxButton=el('button','Table toolbox…');toolboxButton.onclick=()=>{windows.activate(p);$('table-toolbox').click();};tools.append(toolboxButton);
  p.fields.clear();
- for(const [name,op]of [['Set selected','set'],['Add to selected','add'],['Scale selected','scale']]){const b=el('button',name);b.onclick=()=>safeRun(async()=>{if(!p.selected.size)throw Error('Select cells with Ctrl/Cmd-click first');if(!value.value.trim())throw Error('Enter a bulk value');const changes=[];for(const {key,index,current,mode}of p.selected.values())changes.push({key,index,value:op==='set'?Number(value.value):op==='add'?current+Number(value.value):current*Number(value.value),mode});p.selected.clear();await commit(changes);});tools.append(b);}tools.append(el('small','Ctrl/Cmd-click cells to select · graph drag edits · Shift-drag surface point'));
+ for(const [name,op]of [['Set selected','set'],['Add to selected','add'],['Scale selected','scale']]){const b=el('button',name);b.onclick=()=>safeRun(async()=>{if(!p.selected.size)throw Error('Drag over cells or Shift-click to select first');if(!value.value.trim())throw Error('Enter a bulk value');const changes=[];for(const {key,index,current,mode}of p.selected.values())changes.push({key,index,value:op==='set'?Number(value.value):op==='add'?current+Number(value.value):current*Number(value.value),mode});await commit(changes);});tools.append(b);}tools.append(el('small','Drag or Shift-click a range · Ctrl/⌘-click toggles cells · Shift-drag surface point'));
  const nodes=[head,meta,desc,tools];for(const warning of p.item.warnings)nodes.push(el('div',warning,'error'));
  for(const descriptor of [...p.item.fields].sort((a,b)=>(a.role==='z'?-1:0)-(b.role==='z'?-1:0))){const area=el('div',undefined,'field');nodes.push(area);if(descriptor.error){area.append(el('div',descriptor.role+': '+descriptor.error+(descriptor.labels?.length?' · labels: '+descriptor.labels.join(', '):''),'error'));continue;}
- let f;try{f=await api('read',{key:descriptor.key,overlays:p.showGraph});}catch(e){area.append(el('div',descriptor.role+': '+e.message,'error'));continue;}
+ let f;try{f=await api('read',{key:descriptor.key,overlays:!!graphVisible});}catch(e){area.append(el('div',descriptor.role+': '+e.message,'error'));continue;}
  const rawMode=f.rawOnly || !!p.graphs.get(f.key+':raw');const line=el('h3',`${f.role.toUpperCase()} · ${f.rows} × ${f.cols} · ${f.units||'unitless'} · 0x${f.address.toString(16)} · ${f.bits} bit · ${f.equation}`);area.append(line);
  const label=el('label'),checkbox=el('input');checkbox.type='checkbox';checkbox.checked=rawMode;checkbox.disabled=f.rawOnly;checkbox.onchange=()=>{p.graphs.set(f.key+':raw',checkbox.checked);safeRun(()=>renderPanel(p));};label.append(checkbox,document.createTextNode(' Raw storage'));area.append(label);
  if(f.conversionError)area.append(el('div',f.conversionError,'error'));if(f.disabled)area.append(el('div',f.storageWarning||'Editing disabled by addressing/ID qualification','error'));
@@ -71,23 +81,15 @@ async function renderPanel(p){
  const values=rawMode&&!f.mask?f.raw:f.values;
  if(f.comparison)area.append(el('small','Active comparison · slot '+f.comparison.slot+' · '+f.comparison.name));
  for(const entry of p.selected.values())if(entry.key===f.key){entry.current=values[entry.index];entry.mode=rawMode?'raw':'converted';}
- const table=el('table'),thead=el('tr'),allHeader=el('th',f.role);allHeader.tabIndex=0;allHeader.title='Select this entire field';const selectIndices=indices=>{p.selected.clear();for(const i of indices)p.selected.set(f.key+':'+i,{key:f.key,index:i,current:values[i],mode:rawMode?'raw':'converted'});p.anchor={key:f.key,index:indices[0]};for(const cell of p.node.querySelectorAll('[data-cell]'))cell.classList.toggle('selected',p.selected.has(cell.dataset.cell));updateCommandStates();};allHeader.onclick=()=>selectIndices(Array.from({length:f.rows*f.cols},(_,i)=>i));thead.append(allHeader);const colOrder=Array.from({length:f.cols},(_,i)=>i);if(preferences.reverseColumns)colOrder.reverse();for(const c of colOrder){const header=el('th',String(c));header.title='Select column '+c;header.tabIndex=0;header.onclick=()=>selectIndices(Array.from({length:f.rows},(_,r)=>r*f.cols+c));thead.append(header);}table.append(thead);
+ const table=el('table'),thead=el('tr'),allHeader=el('th',f.role);allHeader.tabIndex=0;allHeader.title='Select this entire field';const selectIndices=indices=>{p.selected.clear();for(const i of indices)p.selected.set(f.key+':'+i,{key:f.key,index:i,current:values[i],mode:rawMode?'raw':'converted'});p.anchor={key:f.key,index:indices[0]};setCursor(p,f,indices[0]);};allHeader.onclick=()=>selectIndices(Array.from({length:f.rows*f.cols},(_,i)=>i));thead.append(allHeader);const colOrder=Array.from({length:f.cols},(_,i)=>i);if(preferences.reverseColumns)colOrder.reverse();for(const c of colOrder){const header=el('th',String(c));header.title='Select column '+c;header.tabIndex=0;header.onclick=()=>selectIndices(Array.from({length:f.rows},(_,r)=>r*f.cols+c));thead.append(header);}table.append(thead);
  const rowOrder=Array.from({length:f.rows},(_,i)=>i);if(preferences.reverseRows)rowOrder.reverse();const low=Math.min(...values),high=Math.max(...values);for(const r of rowOrder){const tr=el('tr');const rowHeader=el('th',String(r));rowHeader.title='Select row '+r;rowHeader.tabIndex=0;rowHeader.onclick=()=>selectIndices(Array.from({length:f.cols},(_,c)=>r*f.cols+c));tr.append(rowHeader);for(const c of colOrder){const index=r*f.cols+c,td=el('td'),input=el('input');input.type='number';input.step='any';input.value=String(Number(values[index].toPrecision(9)));input.disabled=f.disabled;input.setAttribute('aria-label',`${p.item.title} ${f.role} row ${r} column ${c}`);const selectionKey=f.key+':'+index;if(f.values[index]!==f.originals[index])input.classList.add('modified');if(p.selected.has(selectionKey))input.classList.add('selected');if(preferences.heatmap){const fraction=(values[index]-low)/(high-low||1);input.style.backgroundColor=`hsl(${220-fraction*220} 65% 85%)`;input.style.color='#111';}
  input.onclick=e=>{
-  if(e.shiftKey&&p.anchor?.key===f.key){
-   if(!e.ctrlKey&&!e.metaKey)p.selected.clear();
-   for(const i of TableTools.range(p.anchor.index,index,f.cols))p.selected.set(f.key+':'+i,{key:f.key,index:i,current:values[i],mode:rawMode?'raw':'converted'});
-  }else{
-   if(!e.ctrlKey&&!e.metaKey)p.selected.clear();
-   if(p.selected.has(selectionKey)&&(e.ctrlKey||e.metaKey))p.selected.delete(selectionKey);
-   else p.selected.set(selectionKey,{key:f.key,index,current:values[index],mode:rawMode?'raw':'converted'});
-   p.anchor={key:f.key,index};
-  }
-  for(const cell of p.node.querySelectorAll('[data-cell]'))cell.classList.toggle('selected',p.selected.has(cell.dataset.cell));
-  if(panels.has('__hex'))safeRun(async()=>{const h=panels.get('__hex');h.mapItem=p.item;h.offset=h.cursor=StorageViews.address(f,index);await renderHexWindow(h);});
-  updateCommandStates();status(`${p.item.title} · ${p.selected.size} selected · file 0x${(f.address).toString(16)} · ${f.units||'unitless'}`);
+  const start=e.shiftKey&&p.anchor?.key===f.key?p.anchor.index:index;
+  selectGroup(p,p.fields.get(f.key),TableTools.range(start,index,f.cols),start,index,e,false);
  };
  input.dataset.cell=selectionKey;
+ td.dataset.index=index;
+ td.onclick=e=>{if(e.target!==input)input.onclick(e);};
  input.oncontextmenu=event=>{event.preventDefault();windows.activate(p);if(!p.selected.has(selectionKey))input.onclick({});openCellContextMenu(event.clientX,event.clientY);};
  input.onkeydown=event=>{
   if(event.key==='F2'){event.preventDefault();input.select();return;}
@@ -105,10 +107,39 @@ async function renderPanel(p){
   safeRun(async()=>{const latest=p.fields.get(f.key),indices=[...p.selected.values()].filter(e=>e.key===f.key).map(e=>e.index),anchor=indices.length?Math.min(...indices):index;await previewChanges('Paste table cells',TableTools.paste(text,latest,anchor,latest.mode));});
  };
 
- input.onchange=()=>safeRun(async()=>{if(!input.value.trim())throw Error('Enter a value');try{await commit([{key:f.key,index,value:Number(input.value),mode:rawMode?'raw':'converted'}]);}catch(e){await refresh();throw e;}});td.append(input);if(f.comparison){const cmp=rawMode&&!f.mask?f.comparison.raw[index]:f.comparison.values[index];td.append(el('small','cmp '+Number(cmp.toPrecision(7))+' · Δ '+Number((values[index]-cmp).toPrecision(7))));}if(preferences.originals)td.append(el('small','was '+Number(f.originals[index].toPrecision(7))));tr.append(td);}table.append(tr);}table.hidden=p.showGraph&&f.role==='z';area.append(table);
- if(p.showGraph&&f.rows*f.cols>1&& !['x','y'].includes(f.role)){const canvas=el('canvas');canvas.width=600;canvas.height=250;canvas.setAttribute('aria-label',f.rows>1&&f.cols>1?'Rotatable 3D surface; Shift-drag a point to edit':'Draggable 2D curve');area.append(canvas);graph(canvas,f,values,p,rawMode,{safeRun,commit,refresh});}
+ input.onchange=()=>{
+  if(p.cursor?.key!==f.key||p.cursor.index!==index)pickCell(p,f,index);
+  return safeRun(async()=>{if(!input.value.trim())throw Error('Enter a value');try{await commit([{key:f.key,index,value:Number(input.value),mode:rawMode?'raw':'converted'}]);}catch(e){await refresh();throw e;}});};td.append(input);if(f.comparison){const cmp=rawMode&&!f.mask?f.comparison.raw[index]:f.comparison.values[index];td.append(el('small','cmp '+Number(cmp.toPrecision(7))+' · Δ '+Number((values[index]-cmp).toPrecision(7))));}if(preferences.originals)td.append(el('small','was '+Number(f.originals[index].toPrecision(7))));tr.append(td);}table.append(tr);}bindRangeDrag(table,'td[data-index]',n=>Number(n.dataset.index),
+  (a,b)=>TableTools.range(a,b,f.cols),(a,b,e)=>{
+   selectGroup(p,p.fields.get(f.key),TableTools.range(a,b,f.cols),a,b,e,false);
+  });
+ table.hidden=!p.linked&&p.showGraph&&f.role==='z';area.append(table);
+ if(graphVisible&&f.rows*f.cols>1&&!['x','y'].includes(f.role)){
+  const canvas=el('canvas');canvas.width=600;canvas.height=250;
+  canvas.setAttribute('aria-label',f.rows>1&&f.cols>1?'Rotatable 3D surface; Shift-drag a point to edit':'Draggable 2D curve');
+  (p.linked?plot:area).append(canvas);
+  p.redraw=graph(canvas,f,values,p,rawMode,{safeRun,commit,refresh,onSelect:index=>pickCell(p,f,index)});
  }
- const content=el('div',undefined,'editor-content');content.append(...nodes.slice(1));p.node.replaceChildren(head,content);windows.bind(p,head);updateCommandStates();if(p.pendingFocus){const desired=p.pendingFocus;p.pendingFocus=null;const target=[...p.node.querySelectorAll('[data-cell]')].find(cell=>cell.dataset.cell===desired.key+':'+desired.index);if(target){target.focus();target.select();}}
+ }
+ const content=el('div',undefined,'editor-content');
+ const payload=p.fields.get(StorageViews.payload(p.item)?.key);
+ linkButton.disabled=!p.linked&&(!payload||payload.rows*payload.cols<2||payload.role!=='z');
+ if(p.linked&&payload){
+  content.classList.add('linked-content');
+  const panes=el('div',undefined,'linked-panes'),tables=el('div',undefined,'linked-tables');
+  p.readout=el('output',undefined,'linked-readout');
+  p.hexBox=el('div',undefined,'linked-hex');
+  p.hexNote=el('div','Hex dump · read-only','linked-note');
+  p.owned=StorageViews.bytes(p.item);
+  tables.append(...nodes.slice(4));
+  panes.append(tables,plot,p.hexBox);
+  content.append(tools,p.readout,panes);
+  tables.append(meta,desc);
+  if(!p.cursor||!p.fields.has(p.cursor.key))pickCell(p,payload,0);
+ }else content.append(...nodes.slice(1));
+ p.node.replaceChildren(head,content);windows.bind(p,head);updateCommandStates();
+ if(p.linked&&payload){paintCursor(p,true);await syncLinkedHex(p);}
+ if(p.pendingFocus){const desired=p.pendingFocus;p.pendingFocus=null;const target=[...p.node.querySelectorAll('[data-cell]')].find(cell=>cell.dataset.cell===desired.key+':'+desired.index);if(target){target.focus();target.select();}}
 }
 for(const action of ['undo','redo'])$(action).onclick=()=>safeRun(async()=>{report(await api(action));await refresh();});
 $('save').onclick=()=>safeRun(async()=>{const r=await api('save');download(unbase64(r.bin),r.name);report(r.receipt);});
@@ -139,7 +170,7 @@ function initializeWorkbenchMenus(){
   const input=el('input'),box=el('textarea'),apply=el('button','Restore layout');input.type='file';input.accept='.json';input.setAttribute('aria-label','Choose workspace layout');box.setAttribute('aria-label','Workspace layout JSON');
   input.onchange=()=>safeRun(async()=>{const file=input.files[0];if(!file)return;if(file.size>1024*1024)throw Error('Layout exceeds 1 MiB');box.value=await file.text();});
   apply.onclick=()=>safeRun(async()=>{const layout=WorkspaceLayout.parse(box.value,definition);if(!confirm('Replace the open editor arrangement? Your BIN edits and undo history will be preserved.'))return;
-   windows.closeAll();for(const entry of layout.windows){await openPanel(definition.items.find(i=>i.id===entry.id));const p=panels.get(entry.id);p.showGraph=entry.showGraph;p.graphs=new Map(entry.graphs.map(g=>[g.key,{angle:g.angle,tilt:g.tilt,zoom:g.zoom,original:g.original,comparison:g.comparison,allComparisons:g.allComparisons,hiddenSlots:g.hiddenSlots}]));windows.setRect(p,entry.rect);windows.setMode(p,entry.mode);await renderPanel(p);}
+   windows.closeAll();for(const entry of layout.windows){await openPanel(definition.items.find(i=>i.id===entry.id));const p=panels.get(entry.id);p.showGraph=entry.showGraph;p.linked=entry.linked;p.graphs=new Map(entry.graphs.map(g=>[g.key,{angle:g.angle,tilt:g.tilt,zoom:g.zoom,original:g.original,comparison:g.comparison,allComparisons:g.allComparisons,hiddenSlots:g.hiddenSlots}]));windows.setRect(p,entry.rect);windows.setMode(p,entry.mode);await renderPanel(p);}
    if(layout.active!==null)windows.activate(panels.get(layout.active));$('tool-dialog').close();report(await api('receipt'));
   });
   showTool('Restore workspace layout',[el('p','Choose a saved layout or paste its JSON. The exact XDF must already be loaded. Layouts contain presentation settings only; raw mode, cell selection and calibration bytes are not restored.'),input,box,apply]);
@@ -155,14 +186,14 @@ function initializeWorkbenchMenus(){
  for(const [id,axis]of [['select-row','row'],['select-column','column']])action(id,async()=>{
   const {panel,field,entries}=activeSelection(),index=panel.anchor?.key===field.key?panel.anchor.index:entries[0].index,r=Math.floor(index/field.cols),c=index%field.cols;
   const indices=axis==='row'?Array.from({length:field.cols},(_,i)=>r*field.cols+i):Array.from({length:field.rows},(_,i)=>i*field.cols+c);
-  panel.selected.clear();const values=TableToolbox.values(field);for(const i of indices)panel.selected.set(field.key+':'+i,{key:field.key,index:i,current:values[i],mode:field.mode});await renderPanel(panel);
+  panel.selected.clear();const values=TableToolbox.values(field);for(const i of indices)panel.selected.set(field.key+':'+i,{key:field.key,index:i,current:values[i],mode:field.mode});panel.anchor={key:field.key,index:indices[0]};setCursor(panel,field,indices[0]);await renderPanel(panel);
  });
- action('toggle-graph',async()=>{const p=windows.activePanel();if(!p)throw Error('Open a parameter editor first');p.showGraph=!p.showGraph;await renderPanel(p);});
+ action('toggle-graph',async()=>{const p=windows.activePanel();if(!p)throw Error('Open a parameter editor first');if(p.linked)return toggleLinked(p);p.showGraph=!p.showGraph;await renderPanel(p);});
  action('select-all-cells',async()=>{
   const p=windows.activePanel();if(!p)throw Error('Open an editor first');
   const f=[...p.fields.values()].find(f=>f.role==='z')||[...p.fields.values()][0];if(!f)throw Error('No readable storage');
   p.selected.clear();for(let index=0;index<f.rows*f.cols;index++)p.selected.set(f.key+':'+index,{key:f.key,index,current:f.mode==='raw'?f.raw[index]:f.values[index],mode:f.mode});
-  await renderPanel(p);
+  p.anchor={key:f.key,index:0};setCursor(p,f,0);await renderPanel(p);
  });
  action('copy-cells',async()=>{
   const {entries,field}=activeSelection(),text=TableTools.tsv(entries,field.cols),box=el('textarea');box.value=text;box.readOnly=true;box.setAttribute('aria-label','Selected table values');
@@ -281,19 +312,240 @@ async function showHex(initialAddress){
 async function openHexWindow(item=null,address=null,key=null,index=null){
  if(!definition)throw Error('Open XDF and BIN first');
  let p=panels.get('__hex');if(!p){p={utility:true,item:{id:'__hex',title:'Hexdump (read-only)',fields:[]},node:el('section',undefined,'panel hex-window'),selected:new Map(),graphs:new Map(),fields:new Map(),offset:0};panels.set('__hex',p);$('panels').append(p.node);windows.register(p);windows.setRect(p,{x:180,y:110,width:760,height:440});}
- if(item){p.mapItem=item;const field=StorageViews.payload(item);if(address===null)address=field?.address??0;}
- if(address!==null){p.offset=Math.max(0,Math.min(original.length-1,address));p.cursor=p.offset;}if(key){p.cellKey=key;p.cellIndex=index;}
+ const owner=item&&panels.get(item.id);
+ if(item){
+  p.mapItem=item;
+  if(address===null){
+   if(owner?.cursor)followSelection(p,owner);
+   else address=StorageViews.payload(item)?.address??0;
+  }
+ }
+ if(address!==null){p.offset=Math.max(0,Math.min(original.length-1,address));p.cursor=p.offset;p.byteSelection=null;p.byteAnchor=p.offset;p.width=item?StorageViews.payload(item)?.bits/8||1:1;}if(key){p.cellKey=key;p.cellIndex=index;}
  if(p.mode==='minimized')windows.setMode(p,'normal');await renderHexWindow(p);windows.activate(p);
 }
 async function renderHexWindow(p){
  const head=el('h2','Hexdump · 16 bytes · read-only'),controls=el('span',undefined,'window-controls');
  for(const [action,label,symbol]of [['minimize','Minimize','_'],['maximize','Maximize / restore','□'],['close','Close','×']]){const b=el('button',symbol);b.setAttribute('aria-label',label+' hex dump');b.dataset.windowAction=action;b.onclick=()=>action==='close'?windows.close(p):windows.setMode(p,action==='minimize'?'minimized':p.mode==='maximized'?'normal':'maximized');controls.append(b);}head.append(controls);
  const content=el('div',undefined,'editor-content'),tools=el('div',undefined,'hex-controls'),input=el('input'),go=el('button','Go'),prev=el('button','◀ 256'),next=el('button','256 ▶');input.value='0x'+p.offset.toString(16);input.setAttribute('aria-label','Hex dump file address');
- go.onclick=()=>safeRun(async()=>{const a=Number(input.value);if(!Number.isInteger(a)||a<0||a>=original.length)throw Error('Address outside BIN');p.offset=a;p.cursor=a;await renderHexWindow(p);});prev.disabled=p.offset===0;next.disabled=p.offset+256>=original.length;prev.onclick=()=>safeRun(async()=>{p.offset=Math.max(0,p.offset-256);await renderHexWindow(p);});next.onclick=()=>safeRun(async()=>{p.offset=Math.min(original.length-1,p.offset+256);await renderHexWindow(p);});tools.append(input,go,prev,next);
- const data=await api('hex',{address:String(p.offset),count:256}),owned=p.mapItem?StorageViews.bytes(p.mapItem):new Set(),grid=el('div',undefined,'hex-grid'),matches=el('div',p.mapItem?'Highlighted map/axes: '+p.mapItem.title:'Click a byte to find defined storage covering it.','hex-match');
- for(let r=0;r<data.working.length;r+=16){const row=el('div',undefined,'hex-row'),bars=el('span',undefined,'hex-bars');row.append(el('span',(data.address+r).toString(16).padStart(6,'0'),'hex-address'));
-  for(let j=r;j<Math.min(r+16,data.working.length);j++){const a=data.address+j,b=el('button',data.working[j].toString(16).padStart(2,'0'),'hex-byte');b.setAttribute('aria-label','Hex byte 0x'+a.toString(16));if(owned.has(a))b.classList.add('in-map');if(data.working[j]!==data.original[j])b.classList.add('changed');if(p.cursor===a)b.classList.add('cursor');b.onclick=()=>safeRun(async()=>{p.cursor=a;for(const byte of grid.querySelectorAll('button'))byte.classList.toggle('cursor',byte===b);const found=StorageViews.matches(definition.items,a);matches.replaceChildren(el('p','File 0x'+a.toString(16)+' · '+found.length+' overlapping field(s)'));for(const match of found.slice(0,50)){const open=el('button',match.item.title+' · '+match.key+' cell '+match.index);open.onclick=()=>safeRun(async()=>{await openPanel(match.item);const target=panels.get(match.item.id);target.showGraph=false;const field=target.fields.get(match.key);if(field){const values=TableToolbox.values(field);target.selected.clear();target.selected.set(match.key+':'+match.index,{key:match.key,index:match.index,current:values[match.index],mode:field.mode});target.pendingFocus={key:match.key,index:match.index};await renderPanel(target);windows.activate(target);}});matches.append(open);} });row.append(b);const bar=el('span');bar.style.height=Math.max(1,Math.round(data.working[j]/255*20))+'px';bars.append(bar);}
+ go.onclick=()=>safeRun(async()=>{const a=Number(input.value);if(!Number.isInteger(a)||a<0||a>=original.length)throw Error('Address outside BIN');p.offset=a;p.cursor=a;p.width=1;p.byteSelection=null;p.byteAnchor=a;await renderHexWindow(p);});prev.disabled=p.offset===0;next.disabled=p.offset+256>=original.length;prev.onclick=()=>safeRun(async()=>{p.offset=Math.max(0,p.offset-256);await renderHexWindow(p);});next.onclick=()=>safeRun(async()=>{p.offset=Math.min(original.length-1,p.offset+256);await renderHexWindow(p);});tools.append(input,go,prev,next);
+ const data=await api('hex',{address:String(p.offset),count:256});
+ const owned=p.mapItem?StorageViews.bytes(p.mapItem):new Set();
+ const matches=el('div',p.mapItem?'Highlighted map/axes: '+p.mapItem.title:'Click a byte to find defined storage covering it.','hex-match');
+ const grid=byteGrid(data,owned,(a,event,start)=>{
+  const owner=p.mapItem&&panels.get(p.mapItem.id);
+  if(start===undefined&&event.shiftKey)start=p.byteAnchor;
+  if(start!==undefined||event.ctrlKey||event.metaKey){
+   const first=start??a;
+   if(owner&&owned.has(first)&&owned.has(a)){
+    selectByteRange(owner,first,a,event,false);
+    p.byteSelection=StorageViews.selectionBytes(owner.fields,owner.selected.values());
+    p.cursor=owner.cursor.address;p.width=owner.cursor.width;
+   }else{
+    const add=event.ctrlKey||event.metaKey;
+    const bytes=add?new Set(p.byteSelection||[]):new Set();
+    for(let i=Math.min(first,a);i<=Math.max(first,a);i++){
+     if(add&&first===a&&bytes.has(i))bytes.delete(i);else bytes.add(i);
+    }
+    p.byteSelection=bytes;p.cursor=a;p.width=1;
+   }
+   p.byteAnchor=first;
+   highlightBytes(grid,{address:p.cursor,width:p.width},false,p.byteSelection);
+   matches.textContent=p.byteSelection.size+' bytes selected · read-only';
+   return;
+  }
+  p.byteAnchor=a;
+  p.cursor=a;p.width=1;
+  const found=StorageViews.matches(definition.items,a,true);
+  const local=found.filter(m=>m.item===p.mapItem);
+  const hit=local.length===1?local[0]:found.length===1?found[0]:null;
+  const editor=hit&&panels.get(hit.item.id);
+  if(editor?.fields.has(hit.key)){
+   pickCell(editor,editor.fields.get(hit.key),hit.index,false);
+   p.cursor=editor.cursor.address;p.width=editor.cursor.width;
+  }
+  p.byteSelection=new Set(Array.from({length:p.width},(_,i)=>p.cursor+i));
+  highlightBytes(grid,{address:p.cursor,width:p.width},false,p.byteSelection);
+  matches.replaceChildren(el('p','File 0x'+a.toString(16)+' · '+found.length+' overlapping field(s)'));
+  for(const m of found.slice(0,50)){
+   const open=el('button',m.item.title+' · '+m.key+' cell '+m.index);
+   open.onclick=()=>safeRun(async()=>{
+    await openPanel(m.item);
+    const target=panels.get(m.item.id),field=target.fields.get(m.key);
+    if(!field)return;
+    target.showGraph=false;
+    pickCell(target,field,m.index);
+    target.pendingFocus={key:m.key,index:m.index};
+    await renderPanel(target);
+    windows.activate(target);
+   });
+   matches.append(open);
+  }
+ });
+ if(p.byteSelection)matches.textContent+=' · '+p.byteSelection.size+' bytes selected';
+ if(!p.byteSelection)p.byteSelection=new Set(Array.from({length:p.width||1},(_,i)=>(p.cursor??p.offset)+i));
+ highlightBytes(grid,{address:p.cursor??p.offset,width:p.width||1},false,p.byteSelection);
+ content.append(tools,matches,grid);p.node.replaceChildren(head,content);windows.bind(p,head);updateCommandStates();
+}
+
+// A cursor identifies one stored value. It is distinct from the bulk selection.
+function setCursor(p,f,index,reveal=false,follow=true){
+ const address=StorageViews.address(f,index);
+ p.cursor={key:f.key,index,address,width:f.bits/8};
+ paintCursor(p,reveal);
+ const h=panels.get('__hex');
+ if(p.linked&&p.hexBox&&p.node.contains(p.hexBox))safeRun(()=>panels.get(p.item.id)===p&&syncLinkedHex(p));
+ if(h&&follow){
+  followSelection(h,p);
+  safeRun(()=>panels.get('__hex')===h&&renderHexWindow(h));
+ }
+ updateCommandStates();
+}
+function followSelection(h,p){
+ h.mapItem=p.item;
+ h.cursor=p.cursor.address;
+ h.width=p.cursor.width;
+ h.byteSelection=StorageViews.selectionBytes(p.fields,p.selected.values());
+ h.offset=StorageViews.page(p.cursor,h.offset,h.byteSelection);
+ const field=p.anchor&&p.fields.get(p.anchor.key);
+ h.byteAnchor=field?StorageViews.address(field,p.anchor.index):h.cursor;
+}
+function selectGroup(p,f,indices,anchor,index,event,reveal,follow=true){
+ const additive=event.ctrlKey||event.metaKey;
+ const values=TableToolbox.values(f);
+ if(!additive||p.anchor?.key!==f.key)p.selected.clear();
+ for(const i of indices){
+  const key=f.key+':'+i;
+  if(additive&&indices.length===1&&p.selected.has(key))p.selected.delete(key);
+  else p.selected.set(key,{key:f.key,index:i,current:values[i],mode:f.mode});
+ }
+ p.anchor={key:f.key,index:anchor};
+ setCursor(p,f,index,reveal,follow);
+ status(p.item.title+' · '+p.selected.size+' selected · file 0x'+p.cursor.address.toString(16));
+}
+
+function selectByteRange(p,start,end,event,follow=true){
+ const hits=StorageViews.span(p.fields.values(),start,end);
+ const field=p.fields.get(hits[0].key);
+ selectGroup(p,field,hits.map(m=>m.index),hits[0].index,hits.at(-1).index,event,true,follow);
+}
+function pickCell(p,f,index,follow=true){
+ const field=p.fields.get(f.key);
+ if(!field)return;
+ p.selected.clear();
+ p.selected.set(f.key+':'+index,{key:f.key,index,current:TableToolbox.values(field)[index],mode:field.mode});
+ p.anchor={key:f.key,index};
+ setCursor(p,field,index,true,follow);
+}
+function paintCursor(p,reveal){
+ const c=p.cursor;
+ for(const cell of p.node.querySelectorAll('[data-cell]')){
+  cell.classList.toggle('selected',p.selected.has(cell.dataset.cell));
+  const current=!!c&&cell.dataset.cell===c.key+':'+c.index;
+  cell.classList.toggle('linked-cell',current&&!!p.linked&&p.selected.has(cell.dataset.cell));
+  if(current&&reveal&&!cell.closest('table').hidden)cell.scrollIntoView({block:'nearest',inline:'nearest'});
+ }
+ p.redraw?.();
+ if(!p.linked||!c||!p.readout)return;
+ const f=p.fields.get(c.key);
+ if(!f)return;
+ const value=TableToolbox.values(f)[c.index];
+ p.readout.textContent=p.selected.size+' selected · '+f.role.toUpperCase()+' · Row '+Math.floor(c.index/f.cols)+' · Column '+c.index%f.cols+
+  ' · '+Number(value.toPrecision(9))+' '+(f.mode==='raw'?'raw':f.units||'')+' · 0x'+c.address.toString(16).toUpperCase()+' · '+f.bits+' bit';
+}
+
+function byteGrid(data,owned,choose){
+ const grid=el('div',undefined,'hex-grid');
+ for(let r=0;r<data.working.length;r+=16){
+  const row=el('div',undefined,'hex-row'),bars=el('span',undefined,'hex-bars');
+  row.append(el('span',(data.address+r).toString(16).padStart(6,'0'),'hex-address'));
+  for(let j=r;j<Math.min(r+16,data.working.length);j++){
+   const a=data.address+j,v=data.working[j],b=el('button',v.toString(16).padStart(2,'0'),'hex-byte');
+   b.dataset.byte=String(a);
+   b.setAttribute('aria-label','Hex byte 0x'+a.toString(16));
+   if(owned.has(a))b.classList.add('in-map');
+   if(v!==data.original[j])b.classList.add('changed');
+   b.onclick=e=>safeRun(()=>choose(a,e));
+   row.append(b);
+   const bar=el('span');
+   bar.style.height=Math.max(1,Math.round(v/255*20))+'px';
+   bars.append(bar);
+  }
   row.append(bars);grid.append(row);
  }
- content.append(tools,matches,grid);p.node.replaceChildren(head,content);windows.bind(p,head);updateCommandStates();
+ bindRangeDrag(grid,'[data-byte]',n=>Number(n.dataset.byte),
+  (a,b)=>Array.from({length:Math.abs(b-a)+1},(_,i)=>Math.min(a,b)+i),
+  (a,b,e)=>safeRun(()=>choose(b,e,a)));
+ return grid;
+}
+
+function highlightBytes(grid,c,reveal,selection=new Set()){
+ let first,last;
+ for(const b of grid.querySelectorAll('[data-byte]')){
+  const a=Number(b.dataset.byte),selected=a>=c.address&&a<c.address+c.width;
+  b.classList.toggle('cursor',selected&&selection.has(a));
+  b.classList.toggle('byte-selected',selection.has(a));
+  b.setAttribute('aria-pressed',String(selection.has(a)));
+  if(selected){first??=b;last=b;}
+ }
+ if(reveal&&first){
+  first.scrollIntoView({block:'nearest',inline:'nearest'});
+  if(last!==first)last.scrollIntoView({block:'nearest',inline:'nearest'});
+ }
+}
+
+async function syncLinkedHex(p){
+ const c=p.cursor,box=p.hexBox;
+ if(!c||!box||!p.linked)return;
+ // Keep the grid steady within a page, even for a click on the high byte.
+ const bytes=StorageViews.selectionBytes(p.fields,p.selected.values());
+ const offset=StorageViews.page(c,p.hexOffset,bytes);
+ if(!p.hexGrid||offset!==p.hexOffset){
+  box.replaceChildren(el('div','Reading bytes…','linked-note'));
+  p.hexGrid=null;
+  let data;
+  try{data=await api('hex',{address:String(offset),count:256});}
+  catch(error){box.replaceChildren(el('div',error.message,'error'));throw error;}
+  if(p.cursor!==c||box!==p.hexBox||!p.linked)return;
+  p.hexOffset=offset;
+  p.hexGrid=byteGrid(data,p.owned,(a,event,start)=>{
+   if(box!==p.hexBox)return;
+   if(start===undefined&&event.shiftKey&&p.anchor){
+    const f=p.fields.get(p.anchor.key);
+    if(f)start=StorageViews.address(f,p.anchor.index);
+   }
+   if(start!==undefined||event.metaKey||event.ctrlKey){
+    selectByteRange(p,start??a,a,event);
+    return;
+   }
+   const hits=StorageViews.matches([p.item],a,true).filter(m=>p.fields.has(m.key));
+   if(hits.length===1){
+    const m=hits[0];pickCell(p,p.fields.get(m.key),m.index);
+    return;
+   }
+   p.hexNote.replaceChildren(document.createTextNode(hits.length?'Choose a field · ':'Outside this map · 0x'+a.toString(16)));
+   for(const m of hits){
+    const b=el('button',m.key+' cell '+m.index);
+    b.onclick=()=>pickCell(p,p.fields.get(m.key),m.index);
+    p.hexNote.append(b);
+   }
+  });
+  box.replaceChildren(p.hexNote,p.hexGrid);
+ }
+ p.hexNote.textContent='Hex · '+bytes.size+' B selected · Drag / Shift-click · Ctrl or ⌘ toggles';
+ highlightBytes(p.hexGrid,c,true,bytes);
+}
+
+function toggleLinked(p){
+ if(!p.linked){
+  const f=p.fields.get(StorageViews.payload(p.item)?.key);
+  if(!f||f.role!=='z'||f.rows*f.cols<2)throw Error('Choose a readable map or curve');
+  p.previousMode=p.mode;
+  p.linked=true;
+  windows.setMode(p,'maximized');
+  if(!p.cursor)pickCell(p,f,0);
+ }else{
+  p.linked=false;
+  windows.setMode(p,p.previousMode||'normal');
+ }
+ return renderPanel(p);
 }

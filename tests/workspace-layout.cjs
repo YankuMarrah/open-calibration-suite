@@ -15,3 +15,11 @@ for(const hiddenSlots of [[0],[5],[1,1],['2'],null]){const invalid=JSON.parse(JS
 console.log('PASS: backward-compatible overlay preferences, hidden-slot roundtrip and invalid/duplicate slots refusal');
 
 const utility={utility:true,item:{id:'__hex'},rect:{x:0,y:0,width:600,height:400},mode:'normal',graphs:new Map()};assert.equal(L.capture(d,new Map([['p1',p],['__hex',utility]]),utility).windows.length,1);assert.equal(L.capture(d,new Map([['__hex',utility]]),utility).active,null);
+
+const linkedDefinition={...d,items:[{id:'p1',fields:[{key:'p1:z',role:'z',rows:2,cols:3}]}]};
+const linked=L.capture(linkedDefinition,new Map([['p1',{...p,linked:true,cursor:{key:'p1:z',index:2,address:555}}]]),p);
+assert.equal(L.parse(JSON.stringify(linked),linkedDefinition).windows[0].linked,true);
+assert(!JSON.stringify(linked).includes('cursor'));
+assert.throws(()=>L.validate(linked,d));
+linked.windows[0].linked='true';assert.throws(()=>L.validate(linked,linkedDefinition));
+delete linked.windows[0].linked;assert.equal(L.validate(linked,linkedDefinition).windows[0].linked,false);

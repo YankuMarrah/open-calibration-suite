@@ -2,7 +2,7 @@
 
 An offline, local-first binary calibration editor with an original desktop-style workbench: searchable categories, multiple parameter panels, editable tables and axes, switches, curve dragging, rotatable 3D surfaces, original comparisons, bulk selection, undo/redo, edit receipts and separate BIN downloads.
 
-**Local editor 0.10.2.** This is an independent implementation, unaffiliated with TunerPro. Definition storage support does not establish correct firmware semantics, safe settings, or flash readiness. No ECU flashing is implemented.
+**Local editor 0.10.3.** This is an independent implementation, unaffiliated with TunerPro. Definition storage support does not establish correct firmware semantics, safe settings, or flash readiness. No ECU flashing is implemented.
 
 Classic Windows is the main interface we are continuing to develop. The application opens user-selected XDF and BIN files; no demo is loaded automatically. `examples/` contains optional invented fixtures for trying the controls.
 
@@ -100,3 +100,16 @@ Next compatibility work: inspect separately held representative file versions, v
 Choose **Appearance → WinOLS Classic** for deep blue numeric grids, gray beveled window controls and an address/name/dimensions map list. Open a map and click **Hex dump**, or use **Tools → BIN hex viewer**, for an independently movable/resizable read-only window with 16-byte rows and byte-value overview bars. Map payload and axis storage are highlighted; modified bytes use yellow. Click a byte to list overlapping defined fields, then click a match to select its table cell. Address lookup respects row/column-major storage and strides. Unknown bytes are not automatically identified as maps.
 
 The hex window works with every appearance. It is a transient utility and is excluded from exported map layouts. Raw hex editing, automatic map discovery, full OLS project import and WinOLS hardware integration are not implemented. All styling and code are original.
+
+## Linked table, graph and hex dump
+
+Open a map or curve and choose **Link views**. The editor expands to show a table on the left, the graph above the hex dump on the right, and the selected value and file address across the top. Narrow windows stack the panes. **Unlink views** returns to the individual editor. Save a workspace layout to remember the linked mode.
+
+- Click a cell or use the arrow keys. Yellow highlights follow the current cell, working point and full byte range. The readout uses zero-based storage row and column numbers, including when display order is reversed. A bulk selection can contain multiple cells, with one current position.
+- Drag across table cells for a rectangle or across hex bytes for a range in file order. Shift-click extends from the anchor. Command-click (Mac) or Ctrl-click (Windows/Linux) toggles individual cells. Select within one field at a time. Cyan marks the group and yellow marks the current cell. Use **Set selected**, **Add to selected** or **Scale selected** for a single undoable group edit.
+- In linked hex, both ends must be in the same field. Partially selected words expand to whole cells, padding is skipped and overlapping ranges are refused. The standalone dump also allows read-only byte selection outside a map.
+- Click a working point to select it. Drag to rotate a surface, Shift-drag a point to edit it, or drag a curve point directly. A matching X or Y axis selection marks the corresponding column or row on a surface.
+- Click either byte of a 16-bit value to select that cell. The linked dump follows the current map in 256-byte windows. If multiple cells within that map share the byte, choose the intended match. Use the standalone hex viewer to explore other addresses.
+- Type a value and leave the cell, or release a dragged point. The views refresh from the stored result after rounding. Undo and Redo use the same edit history. The hex dump is read-only.
+
+One linked editor uses one XDF map. Separately opened definitions keep independent selections even if they share storage. Saved layouts omit the cursor, byte data and raw mode.

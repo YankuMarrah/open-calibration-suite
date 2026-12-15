@@ -87,3 +87,11 @@ In-app browser: selected WinOLS-inspired mode and visually inspected the origina
 ## Version 0.10.2 classic workspace
 
 18 Python tests and 10 JavaScript suites pass locally. New storage tests cover row/column-major addressing, explicit stride gaps, byte footprints, shared axes, overlap lookup and address sorting. Browser validation uses only distributable synthetic XDF/BIN files: classic appearance, address list, map/hex windows, byte lookup at 0x12 and navigation to surface Z cell 1 with focus confirmed; BIN remained unmodified. Fixed appearance dispatch to bind theme buttons only, preventing body clicks from rebuilding editor windows. Synthetic preview retained outside the source repository. Native Windows UI remains untested; CI covers Windows/macOS/Linux code tests.
+
+## Version 0.10.3 linked map views
+
+18 Python tests and 10 JavaScript suites passed locally. The canvas tests cover point selection without edits, rotation, cancellation and a single Shift-drag commit. Storage tests cover second-byte lookup, stride gaps, overlapping words and page boundaries. Layout tests check linked-mode round trips, missing settings in older layouts, invalid fields and cursor exclusion.
+
+In the browser, a synthetic 16-bit cell changed from 10 to 15 and its bytes from 28 00 to 32 00 in hex. The surface marker moved with it. Undo and Redo restored the corresponding cell and byte values. Clicking a surface point selected the cell, clicking the second byte selected the full word, and an axis byte selected the axis cell. A local read-only check in Chrome confirmed selection across hex pages on a 16×16 map. No private screenshot or calibration input is included. Native Windows UI remains untested.
+
+Range tests cover reverse and column-major selection, partial words, gap exclusion, mixed-field refusal and multiple graph markers. In the browser, a 2×3 drag selected six cells and twelve bytes. Reverse hex drag selected four words. Shift-click and Command-click changed the group. Adding 3 to two sample cells, undoing and redoing preserved all four highlighted bytes and the two selected cells. The separate hex dump also selected unmapped bytes without an edit.
