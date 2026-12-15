@@ -20,10 +20,11 @@ class Control {
 
 function harness(saved, denyStorage = false) {
   const ids = Object.fromEntries(['appearance','panels','save','close-panels','workflow-help'].map(id=>[id,new Control()]));
-  const classic = new Control({theme:'classic'}), dark = new Control({theme:'dark'}), winols=new Control({theme:'winols'});
+  const classic = new Control({theme:'classic'}), dark = new Control({theme:'dark'}), winols=new Control({theme:'winols'}), winolsClassic=new Control({theme:'winols-classic'});
   const command = new Control({command:'save'}), stack = new Control({layout:'stack'});
   const menus = [new Control(),new Control()];
-  const document = {body:{dataset:{}},getElementById:id=>ids[id],addEventListener:()=>{},querySelectorAll:selector=>({'[data-theme]':[classic,dark,winols],'[data-command]':[command],'[data-layout]':[stack],'.menubar > details':menus}[selector])};
+  const body = new Control({theme:'classic'});
+  const document = {body,getElementById:id=>ids[id],addEventListener:()=>{},querySelectorAll:selector=>({'button[data-theme]':[classic,dark,winols,winolsClassic],'[data-theme]':[body,classic,dark,winols,winolsClassic],'[data-command]':[command],'[data-layout]':[stack],'.menubar > details':menus}[selector])};
   const store = new Map(saved === undefined ? [] : [['ocs.appearance',saved]]);
   const localStorage = {getItem:key=>{if(denyStorage)throw Error('blocked');return store.get(key);},setItem:(key,value)=>{if(denyStorage)throw Error('blocked');store.set(key,value);}};
   const context = vm.createContext({document,localStorage,alert:()=>{}});
@@ -32,7 +33,7 @@ function harness(saved, denyStorage = false) {
   const panels = new Map([['sample',panel]]);
   let refreshed = 0;
   context.initializeAppearance({safeRun:fn=>fn(),refresh:()=>{refreshed++;},panels});
-  return {document,ids,store,classic,dark,winols,command,stack,menus,panel,panels,get refreshed(){return refreshed;}};
+  return {document,ids,store,classic,dark,winols,winolsClassic,command,stack,menus,panel,panels,get refreshed(){return refreshed;}};
 }
 
 const app = harness();
@@ -60,3 +61,7 @@ assert.equal(harness(undefined,true).document.body.dataset.theme,'classic');
 console.log('PASS: classic default, theme switching/persistence, blocked-storage fallback, panel selection preservation, menu dispatch, layout and close controls');
 
 const ols=harness('winols');assert.equal(ols.document.body.dataset.theme,'winols');ols.dark.click();ols.winols.click();assert.equal(ols.store.get('ocs.appearance'),'winols');assert.equal(ols.panel.selected.get('cell'),42);assert.equal(ols.panels.size,1);assert.equal(harness('invalid').document.body.dataset.theme,'classic');console.log('PASS: WinOLS-inspired selection/persistence and editor selection preservation');
+
+const wc=harness('winols-classic');assert.equal(wc.document.body.dataset.theme,'winols-classic');wc.dark.click();wc.winolsClassic.click();assert.equal(wc.store.get('ocs.appearance'),'winols-classic');assert.equal(wc.panel.selected.get('cell'),42);
+
+assert.equal(app.document.body.listeners.click,undefined,'Theme dispatch must not bind the body or rebuild editors on ordinary clicks');

@@ -2,7 +2,7 @@
 
 An offline, local-first binary calibration editor with an original desktop-style workbench: searchable categories, multiple parameter panels, editable tables and axes, switches, curve dragging, rotatable 3D surfaces, original comparisons, bulk selection, undo/redo, edit receipts and separate BIN downloads.
 
-**Local editor 0.10.1.** This is an independent implementation, unaffiliated with TunerPro. Definition storage support does not establish correct firmware semantics, safe settings, or flash readiness. No ECU flashing is implemented.
+**Local editor 0.10.2.** This is an independent implementation, unaffiliated with TunerPro. Definition storage support does not establish correct firmware semantics, safe settings, or flash readiness. No ECU flashing is implemented.
 
 Classic Windows is the main interface we are continuing to develop. The application opens user-selected XDF and BIN files; no demo is loaded automatically. `examples/` contains optional invented fixtures for trying the controls.
 
@@ -94,3 +94,9 @@ The runnable source archive is the portable build. Run `python3 tools/package.py
 **Tools → Inspect WinOLS project** accepts a local `.ols` file (up to 32 MiB), calculates its hash and reports bounded candidate symbol strings from a length-prefixed-string heuristic. It can run without loading a calibration workspace. Container offsets are not BIN/map addresses. This is read-only exploratory inspection, **not editable OLS import**: ROM images, versions, dimensions, axes and scaling are not decoded, and unknown/compressed formats may yield no candidates. The current XDF/BIN, history and original are preserved. No OLS/KP projects are included in source distributions.
 
 Next compatibility work: inspect separately held representative file versions, validate explicit structure before importing maps, and support documented CSV/JSON map-list exports with preview/refusals. EVC documents format changes and CSV/JSON export in its [WinOLS manual](https://www.evc.de/ftp/Winols/WinOLS%20HelpEn.pdf). Full OLS parsing and CSV/JSON import are not implemented in this release.
+
+## Classic WinOLS workspace
+
+Choose **Appearance → WinOLS Classic** for deep blue numeric grids, gray beveled window controls and an address/name/dimensions map list. Open a map and click **Hex dump**, or use **Tools → BIN hex viewer**, for an independently movable/resizable read-only window with 16-byte rows and byte-value overview bars. Map payload and axis storage are highlighted; modified bytes use yellow. Click a byte to list overlapping defined fields, then click a match to select its table cell. Address lookup respects row/column-major storage and strides. Unknown bytes are not automatically identified as maps.
+
+The hex window works with every appearance. It is a transient utility and is excluded from exported map layouts. Raw hex editing, automatic map discovery, full OLS project import and WinOLS hardware integration are not implemented. All styling and code are original.
