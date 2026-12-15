@@ -13,6 +13,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from .core import Definition, Editor
 from . import __version__
+from .ols_inspect import inspect_ols
 
 WEB=Path(__file__).resolve().parent.parent/'web'
 
@@ -54,7 +55,9 @@ def make_server(port=8765):
                 if not 0<size<=48*1024*1024: raise ValueError('Request too large')
                 data=json.loads(self.rfile.read(size))
                 with self.server.lock:
-                    if self.path=='/api/close':
+                    if self.path=='/api/inspect-ols':
+                        result=inspect_ols(base64.b64decode(data['project'],validate=True))
+                    elif self.path=='/api/close':
                         self.server.editor=None;self.server.comparison=None;self.server.comparisons={};self.server.active_comparison=None;self.server.preview=None;result={'closed':True}
                     elif self.path=='/api/open':
                         definition=Definition(base64.b64decode(data['xdf'],validate=True)); binary=base64.b64decode(data['bin'],validate=True)

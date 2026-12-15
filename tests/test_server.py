@@ -19,7 +19,7 @@ class ServerTests(unittest.TestCase):
 
     def test_current_assets_and_version(self):
         with urllib.request.urlopen(self.url+'/api/info') as r:
-            info=json.load(r);self.assertEqual(info['version'],'0.10.0');self.assertTrue(info['ready'])
+            info=json.load(r);self.assertEqual(info['version'],'0.10.1');self.assertTrue(info['ready'])
         for name in ['file-workflow.js','appearance.js','app.js','graph.js','window-manager.js','table-tools.js','table-toolbox.js']:
             with urllib.request.urlopen(self.url+'/'+name) as r:self.assertEqual(r.status,200)
         self.assertIn('id="workspace-files"',self.html)
@@ -111,6 +111,18 @@ class ServerTests(unittest.TestCase):
             with self.assertRaises(urllib.error.HTTPError):self.post('diff',args)
         self.assertEqual(self.post('save',{})['bin'],encoded);self.assertEqual(self.post('receipt',{})['changes'],[])
         self.post('clear-compare',{});self.assertEqual(self.post('diff',{})['total'],0)
+
+    def test_ols_inspection_is_readonly_and_not_import(self):
+        sample=(7).to_bytes(4,'little')+b'KFMIRL_\x00'+b'unsupported payload'
+        result=self.post('inspect-ols',{'project':base64.b64encode(sample).decode()})
+        self.assertFalse(result['editable_import']);self.assertFalse(result['format_verified'])
+        self.assertEqual(result['candidate_symbols'],[dict(symbol='KFMIRL_',container_offset=4)])
+        unknown=self.post('inspect-ols',{'project':base64.b64encode(b'unknown').decode()});self.assertEqual(unknown['candidate_count'],0)
+        with self.assertRaises(urllib.error.HTTPError):self.post('inspect-ols',{'project':''})
+        files={k:base64.b64encode((ROOT/'examples'/('demo.'+ext)).read_bytes()).decode() for k,ext in [('xdf','xdf'),('bin','bin')]}
+        d=self.post('open',files);key=d['items'][1]['fields'][0]['key'];self.post('edit',{'changes':[dict(key=key,index=0,value=3)]})
+        before=self.post('save',{});self.post('inspect-ols',{'project':base64.b64encode(sample).decode()});self.assertEqual(self.post('save',{}),before)
+        self.post('undo',{});self.assertEqual(self.post('save',{})['bin'],files['bin'])
 
     def test_http_save_reopen_and_reject(self):
         with self.assertRaises(urllib.error.HTTPError):self.post('receipt',{},token='wrong')

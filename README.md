@@ -2,7 +2,7 @@
 
 An offline, local-first binary calibration editor with an original desktop-style workbench: searchable categories, multiple parameter panels, editable tables and axes, switches, curve dragging, rotatable 3D surfaces, original comparisons, bulk selection, undo/redo, edit receipts and separate BIN downloads.
 
-**Local editor 0.10.** This is an independent implementation, unaffiliated with TunerPro. Definition storage support does not establish correct firmware semantics, safe settings, or flash readiness. No ECU flashing is implemented.
+**Local editor 0.10.1.** This is an independent implementation, unaffiliated with TunerPro. Definition storage support does not establish correct firmware semantics, safe settings, or flash readiness. No ECU flashing is implemented.
 
 Classic Windows is the main interface we are continuing to develop. The application opens user-selected XDF and BIN files; no demo is loaded automatically. `examples/` contains optional invented fixtures for trying the controls.
 
@@ -22,7 +22,7 @@ Do not open `web/index.html` directly or use Dropbox's HTML preview as the edito
 
 ## Appearance
 
-Choose **Appearance → Classic Windows** in the top right, or **View → Classic Windows** in the menu. This is the default for a new browser profile. It uses light gray beveled controls, blue title bars, a compact parameter tree with type icons, dense numeric grids, and white graphs with blue lines/red points. **Modern Dark** remains available. The choice is remembered locally when browser storage is available; switching modes preserves edits and history.
+Choose **Appearance → Classic Windows** in the top right, or **View → Classic Windows** in the menu. This is the default for a new browser profile. It uses light gray beveled controls, blue title bars, a compact parameter tree with type icons, dense numeric grids, and white graphs with blue lines/red points. **Modern Dark** remains available. **WinOLS-inspired** adds an original gray/blue engineering-workbench palette, dense grids and restrained controls. It changes presentation only and is not a copy of proprietary WinOLS resources or a claim of format compatibility. The choice is remembered locally when browser storage is available; switching modes preserves edits and history.
 
 File/Edit/Tools menus use the same operations as the toolbar. Each parameter opens as an independent workspace window, sized for its stored rows and columns. Drag its title bar; resize any edge or corner; use minimize/maximize/restore and close. Window provides tile, cascade, next, restore-all and an open-window list. Positions and sizes are remembered per definition and parameter, when browser storage is available. Use **Window → Save workspace layout** to download a portable JSON arrangement, then **Restore workspace layout** to choose that file or paste its JSON on another laptop. Load the exact XDF and your BIN first. Layouts restore up to 128 editor windows, geometry, active window, minimized/maximized mode, table/graph view, camera and overlay settings (including all-slot display and hidden slots); geometry is clamped for the new screen. They contain definition hashes and parameter IDs, not names, paths or calibration bytes. Restoring preserves working BIN edits and undo history. Raw editing mode, cell selections, comparison BINs and theme/preferences are not exported. This is an original theme inspired by familiar Windows calibration tools, not a pixel-identical TunerPro copy or a native Windows executable.
 
@@ -88,3 +88,9 @@ On Windows set `PYTHONPATH=.` before the first command. Reports in `docs/` conta
 ## Build and contribute
 
 The runnable source archive is the portable build. Run `python3 tools/package.py` to produce it in `dist/`; `.git` and private inputs are excluded. See [architecture and licensing](docs/architecture.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## WinOLS project inspection
+
+**Tools → Inspect WinOLS project** accepts a local `.ols` file (up to 32 MiB), calculates its hash and reports bounded candidate symbol strings from a length-prefixed-string heuristic. It can run without loading a calibration workspace. Container offsets are not BIN/map addresses. This is read-only exploratory inspection, **not editable OLS import**: ROM images, versions, dimensions, axes and scaling are not decoded, and unknown/compressed formats may yield no candidates. The current XDF/BIN, history and original are preserved. No OLS/KP projects are included in source distributions.
+
+Next compatibility work: inspect separately held representative file versions, validate explicit structure before importing maps, and support documented CSV/JSON map-list exports with preview/refusals. EVC documents format changes and CSV/JSON export in its [WinOLS manual](https://www.evc.de/ftp/Winols/WinOLS%20HelpEn.pdf). Full OLS parsing and CSV/JSON import are not implemented in this release.

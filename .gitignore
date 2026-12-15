@@ -13,3 +13,6 @@ work/
 *.zip
 *.log
 *.receipt.json
+
+*.ols
+*.kp
