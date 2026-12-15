@@ -11,3 +11,17 @@ assert.equal(S.matches([item],22).length,0);assert.equal(S.bytes({fields:[{...f,
 assert.equal(S.list([{...item,id:'late',fields:[{...f,address:100}]},item])[0].item.id,'a');
 assert.equal(S.payload({fields:[{error:'bad'},f]}),f);
 console.log('PASS: row/column-major storage addresses, strides, cell bounds, precise byte footprints, shared-field matches and map ordering');
+
+const overlap={fields:[{...f,minor:8}]};
+assert.deepEqual(S.matches([overlap],11,true).map(hit=>hit.index),[0,1]);
+const pageEnd={address:255,width:2},page=S.page(pageEnd,0);
+assert(page<=255&&page+256>256);
+assert.equal(S.page({address:260,width:4},page),page);
+assert.equal(S.page({address:1,width:4},page),0);
+const strided={...f,flags:4,major:64,minor:24};
+for(let i=0;i<6;i++){
+ const start=S.address(strided,i);
+ for(const offset of [0,1])assert.deepEqual(S.matches([{fields:[strided]}],start+offset,true).map(m=>m.index),[i]);
+ assert.equal(S.matches([{fields:[strided]}],start+2,true).length,0);
+}
+console.log('PASS: second-byte lookup, ambiguous overlapping words, gaps and page boundaries');

@@ -33,3 +33,30 @@ assert.deepEqual(G.datasets(multi,[1,2],false,{}).slice(2).map(s=>s.slot),[2]);a
 assert.deepEqual(G.datasets({...multi,mask:1},[0,1],true,{allComparisons:true})[2].values,[1,10]);
 assert.equal(G.range(G.datasets(multi,[1,2],false,{allComparisons:true,hiddenSlots:[4]})).range,30);
 console.log('PASS: all-slot overlays, unique colors, hidden-slot filtering, active-only fallback, raw/mask source selection and visible-only range');
+
+// Exercise actual canvas gestures at the positions painted by the renderer.
+const arcs=[],picks=[],writes=[],surfacePanel={graphs:new Map()};
+const recorder=new Proxy({arc:(x,y,r)=>arcs.push({x,y,r})},{get:(o,k)=>o[k]||noop});
+const mesh={...canvas,getContext:()=>recorder};
+const surfaceField={key:'m:z',rows:2,cols:2,originals:[1,2,3,4],scale:1,bias:0};
+const draw=box.graph(mesh,surfaceField,[1,2,3,4],surfacePanel,false,{
+ safeRun:fn=>fn(),commit:async c=>writes.push(c),refresh:noop,
+ onSelect:index=>{picks.push(index);surfacePanel.cursor={key:'m:z',index};draw();}
+});
+const pt=arcs[2],down={clientX:pt.x,clientY:pt.y,button:0,pointerId:1};
+mesh.onpointerdown(down);mesh.onpointerup(down);
+assert.deepEqual(picks,[2]);assert.deepEqual(writes,[]);
+assert(arcs.some(a=>a.r===6&&a.x===pt.x&&a.y===pt.y));
+mesh.onpointerdown({...down,shiftKey:true});mesh.onpointerup(down);
+assert.equal(writes.length,0);
+mesh.onpointerdown({...down,shiftKey:true});
+mesh.onpointermove({...down,clientY:pt.y-23});mesh.onpointercancel();mesh.onpointerup(down);
+assert.equal(writes.length,0);
+mesh.onpointerdown({...down,shiftKey:true});
+mesh.onpointermove({...down,clientY:pt.y-23});mesh.onpointerup(down);
+assert.equal(writes.length,1);assert.equal(writes[0][0].key,'m:z');
+assert.equal(writes[0][0].index,2);assert.equal(writes[0][0].value,3.6);
+const count=picks.length;
+mesh.onpointerdown(down);mesh.onpointermove({...down,clientX:pt.x+40});mesh.onpointerup(down);
+assert.equal(picks.length,count);assert.equal(writes.length,1);
+console.log('PASS: point selection, marker, cancellation, rotation and single surface commit');
