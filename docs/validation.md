@@ -101,3 +101,13 @@ Range tests cover reverse and column-major selection, partial words, gap exclusi
 The canvas tests exercise Shift-drag on a non-contiguous group, projection stability, exclusion of axis entries, the single-point path, raw integer and floating-point increments, cancellation, capture loss and disabled storage. A synthetic HTTP test checks refusal of a group with one invalid value, byte preservation, one-step Undo and Redo.
 
 In the browser, the WinOLS Classic handle raised six sample values by 5. The table and hex dump retained the six cells and twelve selected bytes. One Undo restored the original data, Redo reapplied it and dragging back down restored the values. Plain rotation left them unchanged. A second drag lowered three cells selected via hex by 5. UI tests used synthetic files. Shift-drag itself was tested with simulated canvas pointer events. Native Windows UI testing remains outstanding.
+
+## Version 0.10.5 local project workflow
+
+Synthetic project tests cover registration, hash and filename checks, refresh, session token and origin rejection, dirty workspace preservation, and undo after a failed refresh. JavaScript tests exercise cancellation, manual file changes, prior pair reload, per-field review labels and protected checksum bits. A local macOS Chrome test exercised the menu and toolbar, opened a mapped curve, applied a temporary edit, cancelled replacement, undid, reloaded and checked the unchanged export hash. Private files remain external. No native Windows, TunerPro or ECU execution was performed.
+
+## Version 0.10.5 surface box selection
+
+Canvas tests cover reversed corners, scaling, zoom, rotation, overlapping points, off-canvas clipping, original and comparison exclusion, additive selections, Escape, pointer cancellation and a grouped Shift-drag. The box changes selection only.
+
+In the browser, a reverse box selected five working points, five table cells and ten linked bytes. Dragging the group handle raised all five sample values by 5. One Undo restored them with the selection intact. An empty box preserved the group. After rotation at 120% zoom a new box selected six points and twelve bytes. The registered project was checked for selection only. Manual testing of native Windows UI remains outstanding.

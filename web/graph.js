@@ -16,6 +16,17 @@ const GraphView={
   const r=Math.floor(index/cols),c=index%cols,z=(v-lo)/range*115,zoom=state.zoom||1,x=(c/(cols-1)-.5)*220,y=(r/(rows-1)-.5)*190;
   return{x:300+(x*Math.cos(state.angle)-y*Math.sin(state.angle))*zoom,y:140+((x*Math.sin(state.angle)+y*Math.cos(state.angle))*state.tilt-z)*zoom};
  },
+ // Only working-point centres on the visible canvas participate, even when
+ // several grid positions project onto the same pixel.
+ boxIndices(points,x0,y0,x1,y1){
+  const left=Math.max(0,Math.min(x0,x1)),right=Math.min(600,Math.max(x0,x1));
+  const top=Math.max(0,Math.min(y0,y1)),bottom=Math.min(250,Math.max(y0,y1));
+  const indices=[];
+  points.forEach(({x,y},index)=>{
+   if(x>=left&&x<=right&&y>=top&&y<=bottom)indices.push(index);
+  });
+  return indices;
+ },
  // Snap one shared displacement, so individual cells cannot round in opposite directions.
  snapDelta(delta,f,rawMode){
   if(f.flags&0x10000)return delta;
@@ -25,7 +36,7 @@ const GraphView={
  delta(dy,range,surface,state){return dy*range/(surface?115*(state.zoom||1):175);}
 };
 if(typeof module!=='undefined')module.exports=GraphView;
-function graph(canvas,f,source,p,rawMode,{safeRun,commit,refresh,onSelect}){
+function graph(canvas,f,source,p,rawMode,{safeRun,commit,refresh,onSelect,onBoxSelect}){
  const ctx=canvas.getContext('2d'),surface=f.rows>1&&f.cols>1,state=p.graphs.get(f.key)||{angle:-.65,tilt:.55,zoom:1,original:true,comparison:true};p.graphs.set(f.key,state);
  const values=[...source];let points=[],drag=null,range=1,lo=0;
  const bar=document.createElement('div');bar.className='graph-controls';
@@ -37,6 +48,21 @@ function graph(canvas,f,source,p,rawMode,{safeRun,commit,refresh,onSelect}){
  for(const c of loaded){const b=button('Overlay slot '+c.slot,()=>{const hidden=new Set(state.hiddenSlots||[]);if(hidden.has(c.slot))hidden.delete(c.slot);else hidden.add(c.slot);state.hiddenSlots=[...hidden];draw();});b.title=c.name;slotButtons.push({button:b,slot:c.slot});}
 
  if(surface){button('Zoom in',()=>{state.zoom=Math.min(1.6,(state.zoom||1)+.2);draw();});button('Zoom out',()=>{state.zoom=Math.max(.4,(state.zoom||1)-.2);draw();});button('Reset 3D view',()=>{Object.assign(state,{angle:-.65,tilt:.55,zoom:1});draw();});}
+ let boxArmed=false;
+ const boxButton=surface?button('Box select',()=>{
+  if(drag)return;
+  boxArmed=!boxArmed;
+  if(boxArmed)canvas.focus?.({preventScroll:true});
+  draw();
+ }):null;
+ if(boxButton){
+  boxButton.className='box-select';
+  boxButton.title='Drag a rectangle around working points. Shortcut: Alt/Option-drag. Ctrl or Command adds to the selection.';
+  canvas.tabIndex=0;
+  canvas.onkeydown=e=>{
+   if(e.key==='Escape'&&boxArmed&&!drag){boxArmed=false;draw();}
+  };
+ }
  const handle=surface?button('↕ Drag selection',null):null;
  if(handle){
   handle.className='surface-grip';
@@ -54,6 +80,11 @@ function graph(canvas,f,source,p,rawMode,{safeRun,commit,refresh,onSelect}){
   const series=GraphView.datasets(f,values,rawMode,state);
   // Hold the projection steady until release, including when the whole map moves.
   if(!drag||drag.rotate)({lo,range}=GraphView.range(series));
+  if(boxButton){
+   const selecting=boxArmed||!!drag?.box;
+   boxButton.setAttribute('aria-pressed',String(selecting));
+   if(canvas.style)canvas.style.cursor=selecting?'crosshair':'';
+  }
   if(handle){
    const count=group().length;
    handle.disabled=f.disabled||count<2;
@@ -67,6 +98,11 @@ function graph(canvas,f,source,p,rawMode,{safeRun,commit,refresh,onSelect}){
   ctx.clearRect(0,0,600,250);ctx.fillStyle=document.body.dataset.theme!=='dark'?'#202020':'#cedbec';ctx.font='11px system-ui';
   let hint=surface?'Drag to rotate · Shift-drag a point to edit':'Click to select · Drag a point to edit';
   if(handle&&!handle.disabled)hint='Drag to rotate · Shift-drag a selected point to move the group';
+  if(boxArmed)hint='Drag around points · Ctrl/⌘ adds · Esc cancels';
+  if(drag?.box){
+   const n=drag.box.indices.length;
+   hint=(drag.box.add?'Add box · ':'Box · ')+n+(n===1?' point':' points')+' · Esc cancels';
+  }
   if(drag?.cells?.length>1){
    const amount=Number(drag.delta.toPrecision(6));
    hint=drag.cells.length+' cells · Δ '+(amount>0?'+':'')+amount+' '+(rawMode?'raw':f.units||'')+' · Esc cancels';
@@ -109,11 +145,25 @@ function graph(canvas,f,source,p,rawMode,{safeRun,commit,refresh,onSelect}){
     ctx.fillStyle='#111';ctx.beginPath();ctx.arc(q.x,q.y,2,0,2*Math.PI);ctx.fill();
    }
   }
+  if(drag?.box){
+   const {x,y,endX,endY,indices}=drag.box;
+   ctx.save();
+   ctx.fillStyle='rgba(0,155,230,.14)';
+   ctx.fillRect(x,y,endX-x,endY-y);
+   ctx.strokeStyle=document.body.dataset.theme==='dark'?'#77e9ff':'#005091';
+   ctx.setLineDash([5,3]);ctx.strokeRect(x,y,endX-x,endY-y);ctx.setLineDash([]);
+   ctx.fillStyle='#58f5e7';
+   for(const i of indices){
+    const pt=points[i];
+    ctx.beginPath();ctx.arc(pt.x,pt.y,5,0,2*Math.PI);ctx.fill();ctx.stroke();
+   }
+   ctx.restore();
+  }
  }
- function begin(e,target,indices,rotate=false,point=null){
+ function begin(e,target,indices,rotate=false,point=null,box=null){
   const rect=canvas.getBoundingClientRect();
   drag={id:e.pointerId,target,x:e.clientX,y:e.clientY,sx:600/rect.width,sy:250/rect.height,
-   rotate,point,angle:state.angle,tilt:state.tilt,range,delta:0,
+   box,rotate,point,angle:state.angle,tilt:state.tilt,range,delta:0,
    cells:indices.map(index=>({index,old:values[index]}))};
   target.setPointerCapture(e.pointerId);
   document.addEventListener?.('keydown',escape,true);
@@ -123,6 +173,11 @@ function graph(canvas,f,source,p,rawMode,{safeRun,commit,refresh,onSelect}){
   if(e.button!==0||drag)return;
   const rect=canvas.getBoundingClientRect();
   const x=(e.clientX-rect.left)*600/rect.width,y=(e.clientY-rect.top)*250/rect.height;
+  if(surface&&(boxArmed||e.altKey)){
+   boxArmed=false;
+   begin(e,canvas,[],false,null,{x,y,endX:x,endY:y,indices:[],add:e.ctrlKey||e.metaKey});
+   return;
+  }
   let nearest=null,distance=12;
   points.forEach((pt,i)=>{
    const d=Math.hypot(pt.x-x,pt.y-y);
@@ -146,9 +201,13 @@ function graph(canvas,f,source,p,rawMode,{safeRun,commit,refresh,onSelect}){
  function move(e){
   if(!drag||e.pointerId!==undefined&&drag.id!==e.pointerId)return;
   const dx=(e.clientX-drag.x)*drag.sx,dy=(drag.y-e.clientY)*drag.sy;
-  if(!drag.moved&&(drag.rotate?Math.hypot(dx,dy):Math.abs(dy))<3)return;
+  if(!drag.moved&&(drag.rotate||drag.box?Math.hypot(dx,dy):Math.abs(dy))<3)return;
   drag.moved=true;
-  if(drag.rotate){
+  if(drag.box){
+   const b=drag.box;
+   b.endX=b.x+dx;b.endY=b.y-dy;
+   b.indices=GraphView.boxIndices(points,b.x,b.y,b.endX,b.endY);
+  }else if(drag.rotate){
    state.angle=drag.angle+dx/150;
    state.tilt=Math.max(.1,Math.min(1,drag.tilt-dy/200));
   }else if(!f.disabled){
@@ -160,11 +219,21 @@ function graph(canvas,f,source,p,rawMode,{safeRun,commit,refresh,onSelect}){
  }
  function finish(e,cancel=false){
   if(!drag||e?.pointerId!==undefined&&drag.id!==e.pointerId)return;
+  // Pointer capture may deliver the last corner only on release.
+  if(drag.box&&!cancel&&Number.isFinite(e.clientX)&&Number.isFinite(e.clientY))move(e);
   const d=drag;drag=null;
   document.removeEventListener?.('keydown',escape,true);
   if(d.target.hasPointerCapture?.(d.id))d.target.releasePointerCapture(d.id);
   if(cancel||canvas.isConnected===false){
    for(const {index,old} of d.cells)values[index]=old;
+   draw();return;
+  }
+  if(d.box){
+   const {indices,add}=d.box;
+   if(indices.length){
+    const selection=add?[...new Set([...group(),...indices])]:indices;
+    onBoxSelect?.(selection,indices[0],indices.at(-1));
+   }
    draw();return;
   }
   if(d.rotate){if(!d.moved&&d.point!==null)onSelect?.(d.point);return;}

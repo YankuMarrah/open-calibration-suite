@@ -2,7 +2,7 @@
 
 An offline, local-first binary calibration editor with an original desktop-style workbench: searchable categories, multiple parameter panels, editable tables and axes, switches, curve dragging, rotatable 3D surfaces, original comparisons, bulk selection, undo/redo, edit receipts and separate BIN downloads.
 
-**Local editor 0.10.4.** This is an independent implementation, unaffiliated with TunerPro. Definition storage support does not establish correct firmware semantics, safe settings, or flash readiness. No ECU flashing is implemented.
+**Local editor 0.10.5.** This is an independent implementation, unaffiliated with TunerPro. Definition storage support does not establish correct firmware semantics, safe settings, or flash readiness. No ECU flashing is implemented.
 
 Classic Windows is the main interface we are continuing to develop. The application opens user-selected XDF and BIN files; no demo is loaded automatically. `examples/` contains optional invented fixtures for trying the controls.
 
@@ -19,6 +19,14 @@ On Windows use `py -3` instead of `python3`. The browser opens a loopback-only l
 An optional native window is available with `pip install pywebview` followed by `python3 -m ocs.server --desktop`. This shell is untested in this release; browser mode is the tested delivery. Windows execution and native installer signing are not yet tested. No precompiled native executables are included.
 
 Do not open `web/index.html` directly or use Dropbox's HTML preview as the editor. Run the launcher from the extracted folder on your laptop. A direct-file opening now shows instructions instead of leaving nonworking file controls. Dropbox mobile can display screenshots and files; the Python-backed editor runs on the laptop.
+
+## Open latest project
+
+Choose **File → Open latest project** or the matching toolbar button. Each click reads the latest validated release from the registered local project. The filenames and revision appear above the editor. The original BIN stays unchanged. **Save edited BIN** creates a separate download. Loading a project asks before discarding unsaved edits. Failed verification leaves the current workspace open.
+
+**Reload selected files** reopens the pair already selected. **Open latest project** checks for a new published revision. Neither action scans Downloads or chooses a BIN by date. Selecting a file manually returns to ordinary file mode and clears the project profile. The other selected file remains available.
+
+The initial supported publisher is the SW0003 definition project. Its exact original, reviewed fields and checksum settings are local. The Suite displays per-field warnings and the original checksum result. Its separate repair command enforces the registered engine, checksum profile and protected bits. See [local registration](docs/project.md). Generic XDF and BIN selection works without registration.
 
 ## Appearance
 
@@ -54,7 +62,7 @@ There is no hardware communication in this release. See the [feature coverage an
 
 ## Checksum plugin
 
-The inherited ME7 SW0003 engine is optional and unchanged. It is **not universal** and XDF checksum/plugin entries are not executed. Import your locally held validated v37 `checksum-profile.json` using **Checksum profile**. The app pins the exact profile file hash, requires the exact original BIN hash, and refuses protected code/layout changes before repair. An edited baseline or another ECU is refused.
+The inherited ME7 SW0003 engine is optional and unchanged. It is **not universal** and XDF checksum/plugin entries are not executed. For manual file selection, import your locally held validated v37 `checksum-profile.json` using **Checksum profile**. The app pins the exact profile file hash, requires the exact original BIN hash, and refuses protected code/layout changes before repair. An edited baseline or another ECU is refused.
 
 **Verify / repair copy** verifies the current buffer; when necessary it downloads a separately named checksummed BIN plus a checksum receipt. It does not replace the working buffer or original. The locally tested reference original itself did not pass all checksum checks; repair was tested on a separate copy. Passing 72 measured checks does not certify hardware behavior. See [checksum provenance](docs/architecture.md).
 
@@ -108,7 +116,9 @@ Open a map or curve and choose **Link views**. The editor expands to show a tabl
 - Click a cell or use the arrow keys. Yellow highlights follow the current cell, working point and full byte range. The readout uses zero-based storage row and column numbers, including when display order is reversed. A bulk selection can contain multiple cells, with one current position.
 - Drag across table cells for a rectangle or across hex bytes for a range in file order. Shift-click extends from the anchor. Command-click (Mac) or Ctrl-click (Windows/Linux) toggles individual cells. Select within one field at a time. Cyan marks the group and yellow marks the current cell. Use **Set selected**, **Add to selected** or **Scale selected** for a single undoable group edit.
 - In linked hex, both ends must be in the same field. Partially selected words expand to whole cells, padding is skipped and overlapping ranges are refused. The standalone dump also allows read-only byte selection outside a map.
-- To move a group in 3D, select two or more map values in the table or linked hex dump. **Shift-drag a highlighted point** or drag the cyan **↕ Drag N cells** handle up or down. The preview shows the shared change in displayed units or raw counts. Integer storage snaps the change to whole storage steps. Release for one undoable edit or press **Esc** before releasing to cancel. A rejected value cancels the group.
+- In the 3D view, choose **Box select** and drag a rectangle in either direction. You can also hold **Option** on Mac or **Alt** on Windows while dragging. Hold **Command** or **Ctrl** as you start a box to add it to the selection. **Esc** cancels. An empty box leaves the prior selection intact. The next ordinary drag rotates again.
+- The preview counts working points whose centers fall inside the box at the current rotation and zoom. Overlapping points count separately. Rotate for a clearer angle or refine the group in the table. Comparison traces and axes are excluded. The linked dump shows selected bytes on its current 256-byte page.
+- To move a group in 3D, select two or more map values with the box, table or linked hex dump. **Shift-drag a highlighted point** or drag the cyan **↕ Drag N cells** handle up or down. The preview shows the shared change in displayed units or raw counts. Integer storage snaps the change to whole storage steps. Release for one undoable edit or press **Esc** before releasing to cancel. A rejected value cancels the group.
 - Click a working point to select it. Drag to rotate a surface, Shift-drag an unselected point to edit only that point, or drag a curve point directly. A matching X or Y axis selection marks the corresponding column or row on a surface.
 - Click either byte of a 16-bit value to select that cell. The linked dump follows the current map in 256-byte windows. If multiple cells within that map share the byte, choose the intended match. Use the standalone hex viewer to explore other addresses.
 - Type a value and leave the cell, or release a dragged point. The views refresh from the stored result after rounding. Undo and Redo use the same edit history. The hex dump is read-only.

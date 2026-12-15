@@ -133,3 +133,6 @@ body[data-theme="winols-classic"] td input.selected{background:#2678a5;color:#ff
  cursor:ns-resize;background:#7eeaff!important;color:#041b36!important;border:1px solid #0b7497!important;font-weight:bold
 }
 .graph-controls .surface-grip:active:enabled{background:#ffe340!important}
+.graph-controls .box-select[aria-pressed="true"]{
+ background:#124e85!important;color:#fff!important;outline:2px solid #39cced!important
+}
