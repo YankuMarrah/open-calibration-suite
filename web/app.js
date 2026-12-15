@@ -121,9 +121,13 @@ async function renderPanel(p){
  table.hidden=!p.linked&&p.showGraph&&f.role==='z';area.append(table);
  if(graphVisible&&f.rows*f.cols>1&&!['x','y'].includes(f.role)){
   const canvas=el('canvas');canvas.width=600;canvas.height=250;
-  canvas.setAttribute('aria-label',f.rows>1&&f.cols>1?'Rotatable 3D surface; Shift-drag a selected point to move the group':'Draggable 2D curve');
+  canvas.setAttribute('aria-label',f.rows>1&&f.cols>1?'3D surface. Box select or Alt-drag to select points. Shift-drag a selected point to move the group.':'Draggable 2D curve');
   (p.linked?plot:area).append(canvas);
-  p.redraw=graph(canvas,f,values,p,rawMode,{safeRun,commit,refresh,onSelect:index=>pickCell(p,f,index)});
+  p.redraw=graph(canvas,f,values,p,rawMode,{
+   safeRun,commit,refresh,
+   onSelect:index=>pickCell(p,f,index),
+   onBoxSelect:(indices,first,last)=>selectGroup(p,p.fields.get(f.key),indices,first,last,{},true)
+  });
  }
  }
  const content=el('div',undefined,'editor-content');

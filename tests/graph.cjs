@@ -137,3 +137,73 @@ function groupFixture({rawMode=false,disabled=false}={}){
 assert.equal(G.snapDelta(-.25,{flags:0,scale:-.5},false),-.5);
 assert.equal(G.snapDelta(.375,{flags:0x10000,scale:1},true),.375);
 console.log('PASS: grouped surface preview, single commit, reverse raw grip, snap, escape, lost capture, disabled field and isolated edits');
+
+// A box is in screen space, not a rectangular set of row/column indices.
+assert.deepEqual(G.boxIndices([{x:1,y:2},{x:1,y:2},{x:2,y:4},{x:3,y:5}],2,4,1,2),[0,1,2]);
+assert.deepEqual(G.boxIndices([{x:-2,y:2},{x:300,y:260},{x:601,y:5}],0,0,800,400),[]);
+assert(!controls[0].children.some(c=>c.textContent==='Box select'));
+{
+ const boxes=[],writes=[],rects=[],arcs=[],labels=[];
+ const drawn=new Proxy({
+  arc:(x,y,r)=>{if(r===3)arcs.push({x,y});},
+  strokeRect:(...args)=>rects.push(args),fillText:text=>labels.push(text)
+ },{get:(o,k)=>o[k]||noop});
+ const mesh={...canvas,style:{},getContext:()=>drawn,getBoundingClientRect:()=>({left:40,top:25,width:300,height:125})};
+ const state={angle:0,tilt:.6,zoom:1.2};
+ const panel={graphs:new Map([['m:z',state]]),selected:new Map()};
+ const field={...surfaceField,originals:[0,0,0,0],comparison:{values:[10,10,10,10]}};
+ const setSelection=indices=>{
+  panel.selected=new Map(indices.map(index=>['m:z:'+index,{key:'m:z',index}]));
+ };
+ setSelection([1]);
+ box.graph(mesh,field,[4,4,4,4],panel,false,{
+  onSelect:()=>assert.fail('A box must not trigger the single-point path'),
+  onBoxSelect:(indices,first,last)=>{boxes.push([Array.from(indices),first,last]);setSelection(Array.from(indices));},
+  safeRun:fn=>fn(),commit:async c=>writes.push(Array.from(c,v=>({...v}))),refresh:noop
+ });
+ const buttons=controls.at(-1).children;
+ const select=buttons.find(b=>b.textContent==='Box select'),handle=buttons.find(b=>b.className==='surface-grip');
+ const event=(x,y,extras={})=>({clientX:40+x/2,clientY:25+y/2,button:0,pointerId:4,...extras});
+ const corners=(pt,pad=8)=>[event(pt.x-pad,pt.y-pad),event(pt.x+pad,pt.y+pad)];
+ const pts=arcs.slice(-4);
+ const from=corners(pts[2])[1],to=corners(pts[0])[0];
+ select.onclick();assert.equal(mesh.style.cursor,'crosshair');
+ mesh.onkeydown({key:'Escape'});assert.equal(select['aria-pressed'],'false');
+ for(const cancel of ['Escape','onlostpointercapture','onpointercancel']){
+  select.onclick();mesh.onpointerdown(from);mesh.onpointermove(to);
+  assert.equal(boxes.length,0);assert.match(labels.at(-1),/2 points/);
+  if(cancel==='Escape')keys.get('keydown')({key:'Escape'});else mesh[cancel](to);
+  mesh.onpointerup(to);
+  assert.equal(keys.size,0);assert.equal(select['aria-pressed'],'false');
+ }
+ assert.deepEqual([...panel.selected.keys()],['m:z:1']);
+ select.onclick();mesh.onpointerdown(from);mesh.onpointermove(to);mesh.onpointerup(to);
+ assert.deepEqual(boxes,[[[0,2],0,2]]);
+ assert.equal(handle.textContent,'↕ Drag 2 cells');assert.equal(mesh.style.cursor,'');
+ assert(rects.some(r=>r[2]<0&&r[3]<0));
+ assert.equal(state.angle,0);assert.equal(state.tilt,.6);
+ // Overlay-only box, missing point and accidental click leave selection intact.
+ const overlay=G.project(0,10,2,2,state,0,10);overlay.y+=-15+57.5*state.zoom;
+ for(const [a,b] of [corners(overlay),[event(0,0),event(30,20)],[from,from]]){
+  mesh.onpointerdown({...a,altKey:true});mesh.onpointerup(b);
+ }
+ assert.equal(boxes.length,1);
+ const [first,last]=corners(pts[3]);
+ mesh.onpointerdown({...first,altKey:true,metaKey:true});mesh.onpointerup(last);
+ assert.deepEqual(boxes.at(-1),[[0,2,3],3,3]);
+ mesh.onpointerdown({...first,altKey:true,ctrlKey:true});mesh.onpointerup(last);
+ assert.deepEqual(boxes.at(-1),[[0,2,3],3,3]);
+ assert.equal(writes.length,0);
+ const picked=pts[0];
+ mesh.onpointerdown(event(picked.x,picked.y,{shiftKey:true}));
+ mesh.onpointermove(event(picked.x,picked.y-27.6));mesh.onpointerup(event(picked.x,picked.y-27.6));
+ assert.equal(writes.length,1);
+ assert.deepEqual(writes[0].map(c=>[c.index,Math.round(c.value)]),[[0,6],[2,6],[3,6]]);
+ mesh.onpointerdown(from);mesh.onpointermove(to);mesh.onpointerup(to);
+ assert.notEqual(state.angle,0);
+ const [a,b]=corners(arcs.at(-4),4);
+ select.onclick();mesh.onpointerdown(a);mesh.onpointerup(b);
+ assert.deepEqual(boxes.at(-1),[[0],0,0]);
+ assert.equal(writes.length,1);
+}
+console.log('PASS: scaled, rotated and zoomed 3D boxes, overlap, union, cancellation, overlays and one grouped Shift-drag');

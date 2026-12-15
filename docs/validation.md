@@ -105,3 +105,9 @@ In the browser, the WinOLS Classic handle raised six sample values by 5. The tab
 ## Version 0.10.5 local project workflow
 
 Synthetic project tests cover registration, hash and filename checks, refresh, session token and origin rejection, dirty workspace preservation, and undo after a failed refresh. JavaScript tests exercise cancellation, manual file changes, prior pair reload, per-field review labels and protected checksum bits. A local macOS Chrome test exercised the menu and toolbar, opened a mapped curve, applied a temporary edit, cancelled replacement, undid, reloaded and checked the unchanged export hash. Private files remain external. No native Windows, TunerPro or ECU execution was performed.
+
+## Version 0.10.5 surface box selection
+
+Canvas tests cover reversed corners, scaling, zoom, rotation, overlapping points, off-canvas clipping, original and comparison exclusion, additive selections, Escape, pointer cancellation and a grouped Shift-drag. The box changes selection only.
+
+In the browser, a reverse box selected five working points, five table cells and ten linked bytes. Dragging the group handle raised all five sample values by 5. One Undo restored them with the selection intact. An empty box preserved the group. After rotation at 120% zoom a new box selected six points and twelve bytes. The registered project was checked for selection only. Manual testing of native Windows UI remains outstanding.
