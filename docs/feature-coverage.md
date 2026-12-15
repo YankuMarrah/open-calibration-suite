@@ -1,4 +1,4 @@
-# Desktop feature coverage: 0.10.1
+# Desktop feature coverage: 0.10.2
 
 The aim is a familiar Windows calibration workflow implemented with original code and assets. This is a measured first feature batch, not a claim of complete TunerPro parity or identical behavior. TunerPro's current site and older WebHelp describe different generations; the old help is useful for conventions, but not authoritative for every current menu or default.
 
@@ -14,7 +14,9 @@ References reviewed: [official feature overview](https://tunerpro.net/), [interf
 | Comparison | Four same-size BIN slots; activate/load/replace/remove; per-cell compare and delta; active/all-slot graph overlays and paged address-filtered byte differences, CSV page export and hex inspection | Binary stacking and parameter-aware diff navigation |
 | Definition tools | Read-only experimental OLS candidate inspection; generic supported XDF parsing; preserved descriptions/qualifications; information dialog; item-summary CSV | XDF authoring, categories/axes/math editing and lossless writeback with unknown-construct preservation |
 | Binary tools | Separate export; hash/byte receipts; read-only hex view | Writable guarded hex editor; pattern/item/table discovery; patch authoring |
-| Preferences | Classic Windows / Modern Dark / WinOLS-inspired themes, original values, cell colors, reverse display order, geometry persistence | Dedicated full preferences dialog and portable preferences export |
+| Preferences | Classic Windows / Modern Dark / WinOLS-inspired / WinOLS Classic themes, original values, cell colors, reverse display order, geometry persistence | Dedicated full preferences dialog and portable preferences export |
 | Acquisition and hardware | No implementation in this batch | ADX logging, dashboards, histograms, emulation and programming are separate projects; flashing remains outside scope |
 
 Next priorities: parameter-aware diff navigation and persistent display preferences; then XDF authoring around a lossless document model. Native Windows packaging/testing and docking need their own acceptance work. Hardware operations must not be implied by a familiar menu layout.
+
+Classic WinOLS adds address/name/dimensions navigation and a managed read-only hex window with byte bars, map/axis storage highlighting and byte-to-defined-cell navigation. This does not provide automatic map recognition or full OLS import.

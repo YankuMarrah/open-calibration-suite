@@ -7,10 +7,10 @@ function initializeAppearance({safeRun, refresh, panels, windows}) {
   const storageKey = 'ocs.appearance';
 
   function applyTheme(value, repaint = true) {
-    const theme = ['dark','winols'].includes(value) ? value : 'classic';
+    const theme = ['dark','winols','winols-classic'].includes(value) ? value : 'classic';
     document.body.dataset.theme = theme;
     picker.value = theme;
-    const label=document.getElementById('workbench-label');if(label)label.textContent=theme==='winols'?'WINOLS-INSPIRED WORKBENCH':theme==='dark'?'MODERN WORKBENCH':'CLASSIC WINDOWS WORKBENCH';
+    const label=document.getElementById('workbench-label');if(label)label.textContent=theme==='winols-classic'?'WINOLS CLASSIC WORKBENCH':theme==='winols'?'WINOLS-INSPIRED WORKBENCH':theme==='dark'?'MODERN WORKBENCH':'CLASSIC WINDOWS WORKBENCH';
     try { localStorage.setItem(storageKey, theme); } catch (_) { /* Preferences are optional. */ }
     if (repaint) safeRun(refresh);
   }
@@ -20,7 +20,7 @@ function initializeAppearance({safeRun, refresh, panels, windows}) {
   applyTheme(saved, false);
   picker.addEventListener('change', () => applyTheme(picker.value));
 
-  for (const button of document.querySelectorAll('[data-theme]')) {
+  for (const button of document.querySelectorAll('button[data-theme]')) {
     button.addEventListener('click', () => applyTheme(button.dataset.theme));
   }
   for (const button of document.querySelectorAll('[data-command]')) {

@@ -13,3 +13,5 @@ const old=JSON.parse(JSON.stringify(a));delete old.windows[0].graphs[0].allCompa
 const multi=JSON.parse(JSON.stringify(a));Object.assign(multi.windows[0].graphs[0],{allComparisons:true,hiddenSlots:[1,4]});assert.deepEqual(L.parse(JSON.stringify(multi),d),multi);
 for(const hiddenSlots of [[0],[5],[1,1],['2'],null]){const invalid=JSON.parse(JSON.stringify(multi));invalid.windows[0].graphs[0].hiddenSlots=hiddenSlots;assert.throws(()=>L.validate(invalid,d));}
 console.log('PASS: backward-compatible overlay preferences, hidden-slot roundtrip and invalid/duplicate slots refusal');
+
+const utility={utility:true,item:{id:'__hex'},rect:{x:0,y:0,width:600,height:400},mode:'normal',graphs:new Map()};assert.equal(L.capture(d,new Map([['p1',p],['__hex',utility]]),utility).windows.length,1);assert.equal(L.capture(d,new Map([['__hex',utility]]),utility).active,null);

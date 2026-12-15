@@ -31,6 +31,10 @@ async function loadWorkspace(x,b){
 }
 initializeFileWorkflow({document,enqueue:safeRun,load:loadWorkspace,onError:message=>status('Open failed · '+message),confirmReplace:()=>!changed||confirm('Discard unsaved edits and open the selected files?')});
 function renderTree(){if(!definition)return;const query=$('search').value.toLowerCase(),groups=new Map();for(const item of definition.items){if(![item.title,item.description,...item.categories].join(' ').toLowerCase().includes(query))continue;for(const name of [...new Set(item.categories.length?item.categories:['Uncategorized'])]){if(!groups.has(name))groups.set(name,[]);groups.get(name).push(item);}}
+ if(document.body.dataset.theme==='winols-classic'){
+  const table=el('table',undefined,'map-index'),head=el('tr');for(const title of ['Address','Name','Size'])head.append(el('th',title));table.append(head);
+  for(const {item,field}of StorageViews.list(definition.items.filter(i=>[i.title,i.description,...i.categories].join(' ').toLowerCase().includes(query)))){const row=el('tr'),name=el('td'),button=el('button',item.title);button.title=item.title;button.onclick=()=>safeRun(async()=>{await openPanel(item);if(panels.has('__hex'))await openHexWindow(item);});name.append(button);row.append(el('td',field?'0x'+field.address.toString(16):'—'),name,el('td',field?field.rows+'×'+field.cols:'—'));table.append(row);}$('tree').replaceChildren(table);return;
+ }
  const fragment=document.createDocumentFragment();for(const [name,items]of [...groups].sort((a,b)=>a[0].localeCompare(b[0]))){const d=el('details'),s=el('summary',name+' · '+items.length);d.open=!!query;d.append(s);for(const item of items){const b=el('button',item.title,'tree-item');b.dataset.kind=item.kind;b.onclick=()=>safeRun(()=>openPanel(item));d.append(b);}fragment.append(d);}$('tree').replaceChildren(fragment);}
 $('search').oninput=renderTree;
 async function openPanel(item){
@@ -41,6 +45,7 @@ async function openPanel(item){
 async function refresh(){for(const p of panels.values())await renderPanel(p);}
 async function commit(changes){const receipt=await api('edit',{changes});report(receipt);await refresh();}
 async function renderPanel(p){
+ if(p.utility)return renderHexWindow(p);
  const head=el('h2',p.item.title),controls=el('span',undefined,'window-controls');
  for(const [action,label,symbol]of [['minimize','Minimize','_'],['maximize','Maximize / restore','□'],['close','Close','×']]){
   const button=el('button',symbol);button.title=label+' '+p.item.title;button.setAttribute('aria-label',label+' '+p.item.title);button.dataset.windowAction=action;
@@ -50,7 +55,8 @@ async function renderPanel(p){
  head.append(controls);
  const meta=el('div',p.item.kind+' · definition ID '+p.item.sourceId,'meta'),desc=el('details',undefined,'description');
  desc.append(el('summary','Description / confidence / FR modules'),el('div',p.item.description));
- const tools=el('div',undefined,'tools'),value=el('input');value.type='number';value.step='any';value.placeholder='Value';value.setAttribute('aria-label','Bulk edit value');tools.append(value);
+ const hexButton=el('button','Hex dump');hexButton.onclick=()=>safeRun(()=>openHexWindow(p.item));
+ const tools=el('div',undefined,'tools'),value=el('input');value.type='number';value.step='any';value.placeholder='Value';value.setAttribute('aria-label','Bulk edit value');tools.append(value,hexButton);
  const graphButton=el('button',p.showGraph?'Show table':'Show graph');graphButton.onclick=()=>{p.showGraph=!p.showGraph;safeRun(()=>renderPanel(p));};tools.append(graphButton);
  const toolboxButton=el('button','Table toolbox…');toolboxButton.onclick=()=>{windows.activate(p);$('table-toolbox').click();};tools.append(toolboxButton);
  p.fields.clear();
@@ -78,6 +84,7 @@ async function renderPanel(p){
    p.anchor={key:f.key,index};
   }
   for(const cell of p.node.querySelectorAll('[data-cell]'))cell.classList.toggle('selected',p.selected.has(cell.dataset.cell));
+  if(panels.has('__hex'))safeRun(async()=>{const h=panels.get('__hex');h.mapItem=p.item;h.offset=h.cursor=StorageViews.address(f,index);await renderHexWindow(h);});
   updateCommandStates();status(`${p.item.title} · ${p.selected.size} selected · file 0x${(f.address).toString(16)} · ${f.units||'unitless'}`);
  };
  input.dataset.cell=selectionKey;
@@ -111,7 +118,7 @@ $('profile').onchange=()=>safeRun(async()=>{const file=$('profile').files[0];if(
 $('checksum').onclick=()=>safeRun(async()=>{if(!original||!profile)throw Error('Open BIN and import the validated v37 checksum profile first');if(await sha(original)!==profile.base_sha256)throw Error('Exact original SHA-256 required; checksum refused');const current=await api('save'),engine=ME75Checksum.create(profile,original),bytes=unbase64(current.bin),verification=engine.verify(bytes);if(verification.ok){status(`Checksum profile: ${verification.measured_checks} measured checks passed`);return;}const result=engine.repair(bytes);download(result.bytes,current.name.replace(/\.bin$/,'-checksummed.bin'));download(JSON.stringify({...current.receipt,checksum_recalculated:true,checksum_profile:profile.id,checksum_changes:result.changes,checksum_verification:result.after,output_sha256:await sha(result.bytes)},null,2),'checksum-edit-receipt.json','application/json');status(`Repaired separate copy · ${result.after.measured_checks} measured checks passed · no hardware/flash certification`);});
 window.addEventListener('beforeunload',e=>{if(changed){e.preventDefault();e.returnValue='';}});
 
-initializeAppearance({safeRun,refresh,panels,windows});
+initializeAppearance({safeRun,refresh:async()=>{renderTree();await refresh();},panels,windows});
 initializeWorkbenchMenus();
 
 function showTool(title,nodes){
@@ -204,7 +211,7 @@ function initializeWorkbenchMenus(){
   downloadPage.onclick=()=>{if(current)download(['file_address,baseline_hex,working_hex',...current.rows.map(r=>['0x'+r.address.toString(16),r.baseline.toString(16).padStart(2,'0'),r.working.toString(16).padStart(2,'0')].join(','))].join('\n'),'bin-differences-page.csv','text/csv');};
   await update();showTool('BIN differences',[el('p','Read-only comparison with the active BIN slot, or the opened original. File-address range uses decimal or 0x hex; end is exclusive. Pages contain 100 differing bytes. CSV exports the displayed page only.'),start,end,go,previous,next,downloadPage,summary,rows]);
  });
- action('hex-viewer',async()=>showHex(0));
+ action('hex-viewer',async()=>openHexWindow(windows.activePanel()?.utility?null:windows.activePanel()?.item));
  action('next-window',async()=>windows.next());
  action('restore-windows',async()=>{for(const p of panels.values())windows.setMode(p,'normal');});
  action('close-workspace',async()=>{
@@ -229,7 +236,7 @@ function initializeWorkbenchMenus(){
 }
 
 function updateCommandStates(){
- const loaded=!!definition,panel=windows.activePanel(),selected=!!panel?.selected.size;
+ const loaded=!!definition,active=windows.activePanel(),panel=active?.utility?null:active,selected=!!panel?.selected.size;
  for(const id of ['comparison-slots','export-layout','import-layout','save','receipt','checksum','compare-file','close-workspace','definition-info','item-summary','clear-comparison','difference-list','hex-viewer'])$(id).disabled=!loaded;
  for(const id of ['toggle-graph','select-all-cells'])$(id).disabled=!panel;
  for(const id of ['copy-cells','paste-cells','revert-cells','select-row','select-column','table-toolbox','interpolate-x','interpolate-y','interpolate-xy','smooth-cells'])$(id).disabled=!selected;
@@ -269,4 +276,24 @@ async function showHex(initialAddress){
  const address=el('input'),go=el('button','Go to address'),view=el('pre');address.value='0x'+initialAddress.toString(16);address.setAttribute('aria-label','Hex viewer file address');
  const update=async()=>{const data=await api('hex',{address:address.value,count:256});view.textContent=Array.from({length:Math.ceil(data.working.length/16)},(_,r)=>{const start=r*16;return (data.address+start).toString(16).padStart(6,'0')+'  '+data.working.slice(start,start+16).map(v=>v.toString(16).padStart(2,'0')).join(' ');}).join('\n');};
  go.onclick=()=>safeRun(update);await update();showTool('Read-only BIN hex viewer',[el('p','Working BIN bytes at file offsets. Changes must be made through supported parameter storage. Reopen Compare → Difference list to return to differences.'),address,go,view]);
+}
+
+async function openHexWindow(item=null,address=null,key=null,index=null){
+ if(!definition)throw Error('Open XDF and BIN first');
+ let p=panels.get('__hex');if(!p){p={utility:true,item:{id:'__hex',title:'Hexdump (read-only)',fields:[]},node:el('section',undefined,'panel hex-window'),selected:new Map(),graphs:new Map(),fields:new Map(),offset:0};panels.set('__hex',p);$('panels').append(p.node);windows.register(p);windows.setRect(p,{x:180,y:110,width:760,height:440});}
+ if(item){p.mapItem=item;const field=StorageViews.payload(item);if(address===null)address=field?.address??0;}
+ if(address!==null){p.offset=Math.max(0,Math.min(original.length-1,address));p.cursor=p.offset;}if(key){p.cellKey=key;p.cellIndex=index;}
+ if(p.mode==='minimized')windows.setMode(p,'normal');await renderHexWindow(p);windows.activate(p);
+}
+async function renderHexWindow(p){
+ const head=el('h2','Hexdump · 16 bytes · read-only'),controls=el('span',undefined,'window-controls');
+ for(const [action,label,symbol]of [['minimize','Minimize','_'],['maximize','Maximize / restore','□'],['close','Close','×']]){const b=el('button',symbol);b.setAttribute('aria-label',label+' hex dump');b.dataset.windowAction=action;b.onclick=()=>action==='close'?windows.close(p):windows.setMode(p,action==='minimize'?'minimized':p.mode==='maximized'?'normal':'maximized');controls.append(b);}head.append(controls);
+ const content=el('div',undefined,'editor-content'),tools=el('div',undefined,'hex-controls'),input=el('input'),go=el('button','Go'),prev=el('button','◀ 256'),next=el('button','256 ▶');input.value='0x'+p.offset.toString(16);input.setAttribute('aria-label','Hex dump file address');
+ go.onclick=()=>safeRun(async()=>{const a=Number(input.value);if(!Number.isInteger(a)||a<0||a>=original.length)throw Error('Address outside BIN');p.offset=a;p.cursor=a;await renderHexWindow(p);});prev.disabled=p.offset===0;next.disabled=p.offset+256>=original.length;prev.onclick=()=>safeRun(async()=>{p.offset=Math.max(0,p.offset-256);await renderHexWindow(p);});next.onclick=()=>safeRun(async()=>{p.offset=Math.min(original.length-1,p.offset+256);await renderHexWindow(p);});tools.append(input,go,prev,next);
+ const data=await api('hex',{address:String(p.offset),count:256}),owned=p.mapItem?StorageViews.bytes(p.mapItem):new Set(),grid=el('div',undefined,'hex-grid'),matches=el('div',p.mapItem?'Highlighted map/axes: '+p.mapItem.title:'Click a byte to find defined storage covering it.','hex-match');
+ for(let r=0;r<data.working.length;r+=16){const row=el('div',undefined,'hex-row'),bars=el('span',undefined,'hex-bars');row.append(el('span',(data.address+r).toString(16).padStart(6,'0'),'hex-address'));
+  for(let j=r;j<Math.min(r+16,data.working.length);j++){const a=data.address+j,b=el('button',data.working[j].toString(16).padStart(2,'0'),'hex-byte');b.setAttribute('aria-label','Hex byte 0x'+a.toString(16));if(owned.has(a))b.classList.add('in-map');if(data.working[j]!==data.original[j])b.classList.add('changed');if(p.cursor===a)b.classList.add('cursor');b.onclick=()=>safeRun(async()=>{p.cursor=a;for(const byte of grid.querySelectorAll('button'))byte.classList.toggle('cursor',byte===b);const found=StorageViews.matches(definition.items,a);matches.replaceChildren(el('p','File 0x'+a.toString(16)+' · '+found.length+' overlapping field(s)'));for(const match of found.slice(0,50)){const open=el('button',match.item.title+' · '+match.key+' cell '+match.index);open.onclick=()=>safeRun(async()=>{await openPanel(match.item);const target=panels.get(match.item.id);target.showGraph=false;const field=target.fields.get(match.key);if(field){const values=TableToolbox.values(field);target.selected.clear();target.selected.set(match.key+':'+match.index,{key:match.key,index:match.index,current:values[match.index],mode:field.mode});target.pendingFocus={key:match.key,index:match.index};await renderPanel(target);windows.activate(target);}});matches.append(open);} });row.append(b);const bar=el('span');bar.style.height=Math.max(1,Math.round(data.working[j]/255*20))+'px';bars.append(bar);}
+  row.append(bars);grid.append(row);
+ }
+ content.append(tools,matches,grid);p.node.replaceChildren(head,content);windows.bind(p,head);updateCommandStates();
 }

@@ -2,7 +2,7 @@
 // Layout files contain presentation state only, never calibration values or file paths.
 const WorkspaceLayout={
  capture(definition,panels,active){
-  return this.validate({format:'ocs-layout',version:1,definition:definition.sha256,active:active?.item.id??null,windows:[...panels.values()].map(p=>({id:p.item.id,rect:{...p.rect},mode:p.mode,showGraph:!!p.showGraph,graphs:[...p.graphs].filter(([key])=>!key.endsWith(':raw')).map(([key,state])=>({key,angle:state.angle,tilt:state.tilt,zoom:state.zoom??1,original:state.original!==false,comparison:state.comparison!==false,allComparisons:!!state.allComparisons,hiddenSlots:state.hiddenSlots||[]}))}))},definition);
+  return this.validate({format:'ocs-layout',version:1,definition:definition.sha256,active:active&&!active.utility?active.item.id:null,windows:[...panels.values()].filter(p=>!p.utility).map(p=>({id:p.item.id,rect:{...p.rect},mode:p.mode,showGraph:!!p.showGraph,graphs:[...p.graphs].filter(([key])=>!key.endsWith(':raw')).map(([key,state])=>({key,angle:state.angle,tilt:state.tilt,zoom:state.zoom??1,original:state.original!==false,comparison:state.comparison!==false,allComparisons:!!state.allComparisons,hiddenSlots:state.hiddenSlots||[]}))}))},definition);
  },
  parse(text,definition){if(typeof text!=='string'||text.length>1024*1024)throw Error('Layout exceeds 1 MiB');let value;try{value=JSON.parse(text);}catch(_){throw Error('Invalid layout JSON');}return this.validate(value,definition);},
  validate(data,definition){
