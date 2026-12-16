@@ -2,7 +2,7 @@
 
 An offline, local-first binary calibration editor with an original desktop-style workbench: searchable categories, multiple parameter panels, editable tables and axes, switches, curve dragging, rotatable 3D surfaces, original comparisons, bulk selection, undo/redo, edit receipts and separate BIN downloads.
 
-**Local editor 0.10.8.** This is an independent implementation, unaffiliated with TunerPro. Definition storage support does not establish correct firmware semantics, safe settings, or flash readiness. No ECU flashing is implemented.
+**Local editor 0.10.9.** This is an independent implementation, unaffiliated with TunerPro. Definition storage support does not establish correct firmware semantics, safe settings, or flash readiness. No ECU flashing is implemented.
 
 Classic Windows is the main interface we are continuing to develop. The application opens user-selected XDF and BIN files; no demo is loaded automatically. `examples/` contains optional invented fixtures for trying the controls.
 
@@ -106,7 +106,16 @@ The runnable source archive is the portable build. Run `python3 tools/package.py
 
 **Project → Inspect OLS file** in WinOLS Classic, or **Tools → Inspect WinOLS project** in other themes, accepts a local `.ols` file (up to 32 MiB), calculates its hash and reports bounded candidate symbol strings from a length-prefixed-string heuristic. It can run without loading a calibration workspace. Container offsets are not BIN/map addresses. This is read-only exploratory inspection, **not editable OLS import**: ROM images, versions, dimensions, axes and scaling are not decoded, and unknown/compressed formats may yield no candidates. The current XDF/BIN, history and original are preserved. No OLS/KP projects are included in source distributions.
 
-Next compatibility work: inspect separately held representative file versions, validate explicit structure before importing maps, and support documented CSV/JSON map-list exports with preview/refusals. EVC documents format changes and CSV/JSON export in its [WinOLS manual](https://www.evc.de/ftp/Winols/WinOLS%20HelpEn.pdf). Full OLS parsing and CSV/JSON import are not implemented in this release.
+## Review a CSV or JSON map list
+
+Open an XDF and BIN. Choose **Tools → Review CSV / JSON map list** or **Project → Review CSV / JSON map list** in WinOLS Classic. Try [CSV](examples/map-list.csv) or [JSON](examples/map-list.json) with the demo pair. Search by either name or a hexadecimal offset, filter unresolved entries and open a linked XDF editor. Reopen the command to return to your place. Clear list, replace the workspace or reload to discard it. The preview never writes calibration data.
+
+[EVC's WinOLS manual](https://www.evc.de/ftp/Winols/WinOLS%20HelpEn.pdf#page=104) describes customizable exports and decimal CSV addresses relative to project start. **Verify that project start equals BIN byte zero.** The Suite cannot detect a different origin. This version accepts a limited interchange schema. Normalize other exports locally before review.
+
+- UTF-8 CSV with comma, semicolon or tab separators, or a JSON array of flat objects with the same keys. JSON values must be strings or integers. Limit 2 MiB, 128 columns, 10,000 entries.
+- Use exact column names `Name` and either `Address` or `Fieldvalues.StartAddr`. File offsets use unsigned decimal bytes. Include both `Columns` and `Rows` for navigation. Without dimensions, entries remain inspection-only. Other columns are reported and ignored, including `Size`, scaling, axes and storage type.
+- Review links require a unique supported XDF payload at that offset with matching shape and storage inside the BIN. Axis addresses, ambiguous locations and transposed dimensions cannot create links. Matching locations do not prove equivalent map meaning. Only the active XDF governs edits and units.
+- Malformed lists are rejected as a whole. No native OLS or KP decoding, project conversion, map creation or XDF writeback is provided. Native WinOLS export variants remain unverified.
 
 ## Classic WinOLS workspace
 

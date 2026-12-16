@@ -131,3 +131,9 @@ The Python suite exercises exact manual matches, mismatches, authenticated origi
 In the macOS in-app browser, synthetic files showed no active profile and allowed a draft review. A local registered pair showed 71 of 72 original checks passing, an existing RSA/MD5 failure, two whitelist matches and no new failures. The reviewed preview showed 72 of 72 with the download disabled until acknowledgement. Returning to the working file preserved its original result. No private BIN was downloaded.
 
 A separate in-memory test introduced two new failures with one permitted edit. Preview verification passed all 72 checks, preserved that edit and left both input arrays unchanged. Checks rejected a stale hash, protected bit and edit to a checksum destination. This used the existing engine. No fresh independent native verification, manual Windows UI test or hardware test was performed.
+
+## 0.10.9 Map-list review and offline startup
+
+The Python suite covers UTF-8 BOMs, quoting, three delimiters, JSON types and duplicates, row and byte limits, base offsets, strides, axes, ambiguity, missing shape, disabled fields and out-of-range storage. Loopback tests check the loaded-workspace requirement, malformed requests and preservation of an existing edit and pending preview through review, apply and undo. A startup test makes reverse DNS fail if called. This follows an observed wait in Python's getfqdn before the local server began listening.
+
+Headless Google Chrome 159 on macOS opened the synthetic demo pair in the running application. Classic Windows and WinOLS Classic menus opened the review. Checks covered both examples, searching, status filters, opening a surface, returning to the same list, 92 entries across three pages, inert HTML-like titles, rejection of hexadecimal input without stale results and clearing the list. No native WinOLS export, physical ECU or manual Windows UI was tested. Checksum and calibration storage engines are unchanged.

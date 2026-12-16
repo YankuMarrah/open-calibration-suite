@@ -200,6 +200,7 @@ function initializeWorkbenchMenus(){
   });
   showTool('Restore workspace layout',[el('p','Choose a saved layout or paste its JSON. The exact XDF must already be loaded. Layouts contain presentation settings only; raw mode, cell selection and calibration bytes are not restored.'),input,box,apply]);
  });
+ action('map-list',()=>MapList.show(definition));
  action('inspect-ols',async()=>{
   const input=el('input'),result=el('div');input.type='file';input.accept='.ols';input.setAttribute('aria-label','Choose WinOLS project for read-only inspection');
   input.onchange=()=>safeRun(async()=>{const file=input.files[0];if(!file)return;if(!file.size||file.size>32*1024*1024)throw Error('Project inspection requires 1 byte to 32 MiB');const data=await api('inspect-ols',{project:base64(new Uint8Array(await file.arrayBuffer()))});result.replaceChildren(el('p',file.name+' · '+data.size+' bytes · SHA-256 '+data.sha256),el('p',data.warning),el('p',data.candidate_count+' candidate symbols'+(data.truncated?' · first 200 shown':'')),el('pre',data.candidate_symbols.map(c=>c.symbol+' · container offset 0x'+c.container_offset.toString(16)).join('\n')));});
@@ -294,7 +295,7 @@ function initializeWorkbenchMenus(){
 
 function updateCommandStates(){
  const loaded=!!definition,active=windows.activePanel(),panel=active?.utility?null:active,selected=!!panel?.selected.size;
- for(const id of ['comparison-slots','export-layout','import-layout','save','receipt','compare-file','close-workspace','definition-info','item-summary','clear-comparison','difference-list','hex-viewer'])$(id).disabled=!loaded;
+ for(const id of ['comparison-slots','export-layout','import-layout','save','receipt','compare-file','close-workspace','definition-info','item-summary','clear-comparison','difference-list','hex-viewer','map-list'])$(id).disabled=!loaded;
  for(const id of ['toggle-graph','select-all-cells'])$(id).disabled=!panel;
  for(const id of ['copy-cells','paste-cells','revert-cells','select-row','select-column','table-toolbox','interpolate-x','interpolate-y','interpolate-xy','smooth-cells'])$(id).disabled=!selected;
  ClassicDesk.sync(panel);
