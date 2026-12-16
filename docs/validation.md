@@ -123,3 +123,11 @@ The macOS in-app browser loaded a local synthetic 16 × 16 surface. A box picked
 Automated checks exercise workspace context event cancellation, Escape, text input exemption, bounds, irregular and rectangular groups, CSS pixel hit testing and 2D row offsets. The server test checks delivery of the context menu script.
 
 In the macOS in-app browser, opened a synthetic 16 × 16 map through its menu, started a box selection, confirmed the toolbox received 30 points and selected one point outside the group. Tested Shift+F10, Escape, selecting a 16-cell row, standalone byte lookup and return to the matching table input. In a narrow viewport a 26-point irregular selection disabled rectangular operations, survived heat toggles and linked to 52 bytes. Checked the linked byte menu, column selection, title commands and native search field exemption. No manual native Windows UI test was performed.
+
+## 0.10.8 Checksum Manager
+
+The Python suite exercises exact manual matches, mismatches, authenticated origin and session checks, override refusals and preservation of a dirty workspace. The JavaScript suites exercise the inherited algorithm, guarded bit masks, unexpected baseline failures, invalid receipts, changed destinations, reverified copies, stale previews, inert drafts and reset. Synthetic UI handlers also exercised replacement-key acknowledgement, closing during download, an intercepted successful separate download and switching to an unmatched pair.
+
+In the macOS in-app browser, synthetic files showed no active profile and allowed a draft review. A local registered pair showed 71 of 72 original checks passing, an existing RSA/MD5 failure, two whitelist matches and no new failures. The reviewed preview showed 72 of 72 with the download disabled until acknowledgement. Returning to the working file preserved its original result. No private BIN was downloaded.
+
+A separate in-memory test introduced two new failures with one permitted edit. Preview verification passed all 72 checks, preserved that edit and left both input arrays unchanged. Checks rejected a stale hash, protected bit and edit to a checksum destination. This used the existing engine. No fresh independent native verification, manual Windows UI test or hardware test was performed.

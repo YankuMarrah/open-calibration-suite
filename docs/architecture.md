@@ -17,3 +17,9 @@ Python and the browser remain user-provided runtimes under their own licenses. T
 `web/workspace-layout.js` validates portable presentation state against the exact XDF hash and parameter/field IDs. It whitelists output fields, refuses nonfinite geometry, unknown versions/IDs, duplicate entries and oversized imports. It never reads or writes calibration buffers. Restore uses the same editor-opening and geometry-clamping paths as manual windows.
 
 Graph reads opt into all-slot values; ordinary table reads retain the bounded active-comparison response. The same server lock snapshots the working field and up to four read-only comparison fields. Graph visibility is panel presentation state, independent of active-slot selection. Version-1 layouts accept optional all-slot/hidden-slot settings and normalize missing values for older layouts. No file paths or comparison bytes enter layout exports.
+
+## Checksum Manager
+
+The local editor owns the working BIN. The browser reconstructs it from the original and the complete edit receipt. `web/checksum-audit.js` checks identity, before values and destinations, compares each result to its original and validates the reconstructed hash before preview or export. The engine may write declared checksum destinations during repair. User edits to those same destinations block correction to prevent silent overwrites.
+
+`web/checksum-manager.js` handles profile selection, status, results and drafts. A preview runs on a separate byte array. The audit checks the output again, restricts differences to declared destinations and records the output hash. Download requires a fresh matching receipt, the same reviewed copy, and acknowledgement when a replacement key is used. Closing the dialog discards the preview. JSON reports contain results and fingerprints. A repair receipt also contains edits and byte changes. Neither includes the profile key material.

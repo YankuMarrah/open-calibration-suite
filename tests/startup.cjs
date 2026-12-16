@@ -9,7 +9,7 @@ class Node{
 }
 for(const match of html.matchAll(/\bid="([^"]+)"/g))ids.set(match[1],new Node());
 const buttons=[];for(const match of html.matchAll(/<button[^>]*data-(command|theme|layout)="([^"]+)"[^>]*>/g))buttons.push(new Node({[match[1]]:match[2]}));
-const document={location:{protocol:'http:'},body:new Node({theme:'classic'}),getElementById:id=>{assert(ids.has(id),'Missing UI element '+id);return ids.get(id);},querySelector:selector=>selector.startsWith('meta')?{content:'test-token'}:null,querySelectorAll:selector=>selector==='[data-command]'?buttons.filter(b=>b.dataset.command):selector==='button[data-theme]'?buttons.filter(b=>b.dataset.theme):selector==='[data-layout]'?buttons.filter(b=>b.dataset.layout):[],addEventListener(){},createElement:()=>new Node()};
+const document={location:{protocol:'http:'},body:new Node({theme:'classic'}),getElementById:id=>{assert(ids.has(id),'Missing UI element '+id);return ids.get(id);},querySelector:selector=>selector.startsWith('meta')?{content:'test-token'}:null,querySelectorAll:selector=>selector==='[data-command]'?buttons.filter(b=>b.dataset.command):selector==='button[data-theme]'?buttons.filter(b=>b.dataset.theme):selector==='[data-layout]'?buttons.filter(b=>b.dataset.layout):[],addEventListener(){},createTextNode:text=>({textContent:text}),createElement:()=>new Node()};
 const store=new Map(),context=vm.createContext({document,window:{addEventListener(){}},localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)},console,Uint8Array,TextEncoder,TextDecoder,alert(){},confirm(){return true;},setTimeout(){},URL,Blob});
 for(const match of html.matchAll(/<script src="\/([^"]+)"/g))vm.runInContext(fs.readFileSync('web/'+match[1],'utf8'),context,{filename:match[1]});
 assert.equal(document.body.dataset.theme,'classic');assert.equal(ids.get('save').disabled,true);assert.equal(ids.get('copy-cells').disabled,true);assert.equal(typeof ids.get('hex-viewer').onclick,'function');
@@ -57,6 +57,53 @@ console.log('PASS: shipped HTML/script startup, menu wiring, classic default and
  assert.equal(vm.runInContext('changed',context),3);
  console.log('PASS: actual diff menu pagination/filter reset, current-page CSV, direct hex inspection and no edit endpoints');
 
+ // Exercise the actual dialog with a synthetic signature engine and intercepted downloads.
+ await vm.runInContext(`
+ sha=async b=>String(b[0]*10+b[1]);
+ const demoReceipt={original_sha256:'0',xdf_sha256:'example',edited_sha256:'0',changes:[]};
+ api=async path=>{if(path!=='receipt')throw Error('Unexpected mutation');return demoReceipt;};
+ exported=null;
+ const candidate={profile:{id:'example',size:2,base_sha256:'0',records:[{offset:1,width:1}],mutable:[[1,1]]},
+  revision:1,profileHash:'test',engine:{
+   verify:b=>({ok:b[1]===1,checks:[{name:'RSA/MD5 signature',offset:1,ok:b[1]===1}],boot:[]}),
+   repair:b=>{b[1]=1;return {bytes:b,rsa_resigned:true};}
+  }};
+ checksums.load(new Uint8Array(2),'demo.bin',{sha256:'example'},candidate);
+ `,context);
+ const flatten=n=>[n,...(n.children||[]).flatMap(flatten)];
+ const find=text=>flatten(ids.get('cm-content')).find(n=>n.textContent===text);
+ const click=async node=>{node.click();await vm.runInContext('busy',context);};
+ await click(ids.get('checksum'));
+ assert.equal(ids.get('checksum-dialog').open,true);
+ assert.equal(ids.get('checksum-status').textContent,'Checksums · 0 / 1 passed');
+ assert(find('Already failed'));
+ await click(find('Review repair copy…'));
+ const save=find('Download repaired BIN'),box=flatten(ids.get('cm-content')).find(n=>n.type==='checkbox');
+ assert.equal(save.disabled,true);
+ assert.equal(vm.runInContext('exported',context),null);
+ box.checked=true;box.onchange();assert.equal(save.disabled,false);
+ vm.runInContext("demoReceipt.edited_sha256='changed'",context);
+ await click(save);assert.match(ids.get('cm-error').textContent,/changed/);
+ assert.equal(vm.runInContext('exported',context),null);
+ vm.runInContext("demoReceipt.edited_sha256='0'",context);
+ save.click();ids.get('checksum-dialog').close();await vm.runInContext('busy',context);
+ assert.equal(vm.runInContext('exported',context),null);
+ await click(ids.get('checksum-status'));await click(find('Review repair copy…'));
+ const confirmed=flatten(ids.get('cm-content')).find(n=>n.type==='checkbox');
+ confirmed.checked=true;confirmed.onchange();await click(find('Download repaired BIN'));
+ assert.equal(vm.runInContext('exported.name',context),'demo-edited-checksummed.bin');
+ assert.equal(vm.runInContext('exported.bytes[1]',context),1);
+ await click(find('Back to results'));assert(find('Already failed'));
+ await vm.runInContext(`
+ api=async path=>{if(path!=='checksum-profile')throw Error('Unexpected endpoint');return {match:null};};
+ checksums.load(new Uint8Array(2),'unmatched.bin',{sha256:'other'});
+ `,context);
+ await click(ids.get('checksum-status'));
+ assert.equal(ids.get('checksum-status').textContent,'Checksums · No profile');
+ assert.equal(find('Results').disabled,true);assert.equal(find('Review repair copy…'),undefined);
+ vm.runInContext('checksums.reset()',context);
+ assert.equal(ids.get('checksum-status').textContent,'Checksums · No BIN');
+ console.log('PASS: manager results, preview, replacement-key acknowledgement, stale rejection, separate download and reset');
 })().catch(e=>{console.error(e);process.exitCode=1;});
 
 // Exercise the real global menu listeners without a clipboard or a BIN.

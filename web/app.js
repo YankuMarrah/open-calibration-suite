@@ -1,6 +1,6 @@
 'use strict';
 const $=id=>document.getElementById(id),token=document.querySelector('meta[name="ocs-token"]').content;
-let definition=null, original=null, profile=null, projectSession=null, changed=0, panels=new Map(), busy=Promise.resolve();
+let definition=null, original=null, changed=0, panels=new Map(), busy=Promise.resolve();
 const windows=createWindowManager({host:$('panels'),panels,render:()=>safeRun(refresh),onActive:()=>updateCommandStates()});
 const preferences={originals:true,heatmap:false,reverseRows:false,reverseColumns:false};
 const status=text=>$('status').textContent=text;
@@ -17,17 +17,15 @@ function base64(bytes){let out='';for(let i=0;i<bytes.length;i+=32768)out+=Strin
 function unbase64(text){return Uint8Array.from(atob(text),c=>c.charCodeAt(0));}
 function download(bytes,name,type='application/octet-stream'){const a=document.createElement('a'),url=URL.createObjectURL(new Blob([bytes],{type}));a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);}
 function el(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;}
-function report(receipt){changed=receipt.changes.length;status(`${changed?'● Modified':'Unmodified'} · ${changed} changed bytes · original preserved · checksums ${receipt.checksum_recalculated?'repaired':'not recalculated'}`);document.title=(changed?'● ':'')+'Open Calibration Suite';}
+function report(receipt){checksums.update(receipt);changed=receipt.changes.length;status(`${changed?'● Modified':'Unmodified'} · ${changed} changed bytes · original preserved · raw working BIN`);document.title=(changed?'● ':'')+'Open Calibration Suite';}
 async function loadWorkspace(x,b,project=null){
  status('Opening '+x.name+' + '+b.name+'…');
  const bytes=new Uint8Array(await b.arrayBuffer());
  if(!bytes.length || bytes.length>16*1024*1024)throw Error('BIN must be between 1 byte and 16 MiB');
  if(!x.size || x.size>32*1024*1024)throw Error('XDF must be between 1 byte and 32 MiB');
  const result=await api('open',{xdf:base64(new Uint8Array(await x.arrayBuffer())),bin:base64(bytes),name:b.name});
- if(projectSession) profile=null;
- projectSession=project;
- $('profile').disabled=!!project;
- if(project){profile=project.profile;annotateProject(result,project);}
+ project=await checksums.load(bytes,b.name,result,project);
+ if(project)annotateProject(result,project);
  windows.closeAll();definition=result;original=bytes;panels.clear();windows.setScope(result.sha256);$('panels').replaceChildren();$('search').value='';$('map-filter').value='';
  $('notice').textContent=result.title+' · '+result.items.length+' parameters · '+b.name+' ('+bytes.length.toLocaleString()+' bytes)\n'+result.warnings.join('\n');
  changed=0;renderTree();report(await api('receipt'));updateCommandStates();
@@ -170,8 +168,7 @@ for(const action of ['undo','redo'])$(action).onclick=()=>safeRun(async()=>{repo
 $('save').onclick=()=>safeRun(async()=>{const r=await api('save');download(unbase64(r.bin),r.name);report(r.receipt);});
 $('receipt').onclick=()=>safeRun(async()=>download(JSON.stringify(await api('receipt'),null,2),'calibration-edit-receipt.json','application/json'));
 async function sha(bytes){return [...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(v=>v.toString(16).padStart(2,'0')).join('');}
-$('profile').onchange=()=>safeRun(async()=>{if(projectSession)throw Error('The project already has a validated profile. Open files manually for a different profile.');const file=$('profile').files[0];if(!file)return;const bytes=new Uint8Array(await file.arrayBuffer());if(await sha(bytes)!=='35e8457c60bc0fa19f170f80bad326f80d96a787a8ec0382dd9939aa9934189b')throw Error('Profile not the independently validated v37 profile; checksum plugin refused');profile=JSON.parse(new TextDecoder().decode(bytes));status('Validated ME7 SW0003 checksum profile loaded · exact original required');});
-$('checksum').onclick=()=>safeRun(async()=>{if(!original||!profile)throw Error('Open BIN and import the validated v37 checksum profile first');if(await sha(original)!==profile.base_sha256)throw Error('Exact original SHA-256 required; checksum refused');const current=await api('save'),engine=projectSession?.engine||ME75Checksum.create(profile,original),bytes=unbase64(current.bin),verification=engine.verify(bytes);if(verification.ok){status(`Checksum profile: ${verification.measured_checks} measured checks passed`);return;}const result=engine.repair(bytes);download(result.bytes,current.name.replace(/\.bin$/,'-checksummed.bin'));download(JSON.stringify({...current.receipt,checksum_recalculated:true,checksum_profile:profile.id,checksum_changes:result.changes,checksum_verification:result.after,output_sha256:await sha(result.bytes)},null,2),'checksum-edit-receipt.json','application/json');status(`Repaired separate copy · ${result.after.measured_checks} measured checks passed · no hardware/flash certification`);});
+const checksums=initializeChecksumManager();
 window.addEventListener('beforeunload',e=>{if(changed){e.preventDefault();e.returnValue='';}});
 
 ClassicDesk.init();
@@ -275,10 +272,11 @@ function initializeWorkbenchMenus(){
  action('restore-windows',async()=>{for(const p of panels.values())windows.setMode(p,'normal');});
  action('close-workspace',async()=>{
   if(changed&&!confirm('Discard unsaved edits and close this workspace?'))return;
-  await api('close');windows.closeAll();definition=null;original=null;changed=0;if(projectSession)profile=null;projectSession=null;$('profile').disabled=false;$('tree').replaceChildren();$('notice').textContent='Workspace closed. Select an XDF and BIN, then Reload selected files.';status('Workspace closed');updateCommandStates();
+  await api('close');windows.closeAll();definition=null;original=null;changed=0;checksums.reset();$('tree').replaceChildren();$('notice').textContent='Workspace closed. Select an XDF and BIN, then Reload selected files.';status('Workspace closed');updateCommandStates();
  });
  action('feature-status',async()=>showTool('Feature status',[el('p','Implemented: generic XDF/BIN editing, draggable/resizable editor windows, per-item geometry memory, minimize/maximize/restore, tile/cascade, active-window list, selection/copy/paste/revert, external BIN comparison, byte differences, read-only hex view, display preferences, graphs, undo/redo and compatible-profile checksums.'),el('p','Not implemented: XDF authoring/writeback, table finder, native docking, multi-BIN stacking, acquisition/ADX dashboards, hardware emulation, PROM programming or flashing. This release does not claim full TunerPro parity.')]));
  document.addEventListener('keydown',event=>{
+  if($('checksum-dialog').open)return;
   const editable=event.target.matches('input,textarea,[contenteditable="true"]');let id;
   if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='s')id='save';
   else if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='f')id='find-parameter';
@@ -296,7 +294,7 @@ function initializeWorkbenchMenus(){
 
 function updateCommandStates(){
  const loaded=!!definition,active=windows.activePanel(),panel=active?.utility?null:active,selected=!!panel?.selected.size;
- for(const id of ['comparison-slots','export-layout','import-layout','save','receipt','checksum','compare-file','close-workspace','definition-info','item-summary','clear-comparison','difference-list','hex-viewer'])$(id).disabled=!loaded;
+ for(const id of ['comparison-slots','export-layout','import-layout','save','receipt','compare-file','close-workspace','definition-info','item-summary','clear-comparison','difference-list','hex-viewer'])$(id).disabled=!loaded;
  for(const id of ['toggle-graph','select-all-cells'])$(id).disabled=!panel;
  for(const id of ['copy-cells','paste-cells','revert-cells','select-row','select-column','table-toolbox','interpolate-x','interpolate-y','interpolate-xy','smooth-cells'])$(id).disabled=!selected;
  ClassicDesk.sync(panel);
