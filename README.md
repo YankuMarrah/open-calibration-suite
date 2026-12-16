@@ -2,7 +2,7 @@
 
 An offline, local-first binary calibration editor with an original desktop-style workbench: searchable categories, multiple parameter panels, editable tables and axes, switches, curve dragging, rotatable 3D surfaces, original comparisons, bulk selection, undo/redo, edit receipts and separate BIN downloads.
 
-**Local editor 0.10.6.** This is an independent implementation, unaffiliated with TunerPro. Definition storage support does not establish correct firmware semantics, safe settings, or flash readiness. No ECU flashing is implemented.
+**Local editor 0.10.7.** This is an independent implementation, unaffiliated with TunerPro. Definition storage support does not establish correct firmware semantics, safe settings, or flash readiness. No ECU flashing is implemented.
 
 Classic Windows is the main interface we are continuing to develop. The application opens user-selected XDF and BIN files; no demo is loaded automatically. `examples/` contains optional invented fixtures for trying the controls.
 
@@ -114,6 +114,16 @@ The bottom tabs switch between **Text** (table), **2D** (curve or selected table
 Click **Hexdump**, or use **View → Hexdump** in WinOLS Classic, for an independently movable/resizable read-only window with 16-byte rows and byte-value overview bars. Map payload and axis storage are highlighted; modified bytes use yellow. Click a byte to list overlapping defined fields, then click a match to select its table cell. Address lookup respects row/column-major storage and strides. Unknown bytes are not automatically identified as maps.
 
 The hex window works with every appearance. It is a transient utility and is excluded from exported map layouts. Raw hex editing, automatic map discovery, full OLS project import and WinOLS hardware integration are not implemented. All styling and code are original.
+
+## Right-click menus
+
+Right-click a map name, table value, graph, hex byte, window title or empty workspace. On a Mac trackpad use a two-finger click. **Shift+F10** or the Menu key opens the menu for a focused control. Use the arrow keys, Home, End and Enter to choose a command. Escape restores focus. Ordinary search fields, text inputs and dialogs keep the browser menu.
+
+- Right-clicking a selected table cell or plotted working point keeps the group. A different point selects that cell. Right-clicking away from points offers graph controls and commands for the current graph selection.
+- On a graph, switch overlays or views. On surfaces you can start a box selection, zoom or reset the camera. WinOLS Classic adds Heat map and Mesh switches.
+- Table commands include copying, pasting, interpolation, smoothing, reverting and selecting the clicked row, column or field. Commands that require a rectangular selection are disabled for irregular groups.
+- The read-only hex menu copies a byte or address, and lists up to 40 matching stored cells. Linked hex searches the current map. The separate hex window searches the whole definition. Choose a match to focus its table cell.
+- Right-click a map for its properties, file address or available views. A window title offers window management. Right-click empty space for file, search and layout commands.
 
 ## Linked table, graph and hex dump
 

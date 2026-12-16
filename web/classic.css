@@ -96,3 +96,21 @@ body[data-theme="winols-classic"] :is(.panel .field td,.panel .field th){border-
 body[data-theme="winols-classic"] .panel .field th{color:#aeeeff!important}
 body[data-theme="winols-classic"] .panel .field td small{color:#a9bdff!important}
 body[data-theme="winols-classic"] .panel .field td input:not(.selected):not([style]):focus{outline:1px solid #fff074!important}
+
+/* Shared right-click menu. Controls use their own theme even above an editor. */
+#cell-context-menu{max-width:min(340px,98vw);max-height:calc(100vh - 8px);min-width:min(220px,98vw);padding:3px;box-shadow:3px 4px 9px #0005;overscroll-behavior:contain}
+#cell-context-menu .context-caption{padding:4px 9px 6px;border-bottom:1px solid #7788ac;margin-bottom:2px;font:bold 12px Tahoma,Arial,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#cell-context-menu hr{margin:3px 4px;border:0;border-top:1px solid #7788ac}
+#cell-context-menu button{position:relative;padding:2px 12px 2px 23px!important;white-space:normal;overflow-wrap:anywhere;font:12px Tahoma,Arial,sans-serif;line-height:15px}
+#cell-context-menu button[aria-checked=true]::before{position:absolute;content:'✓';left:6px}
+#cell-context-menu button:disabled{opacity:.55;cursor:default}
+body[data-theme=dark] #cell-context-menu{background:#1c2634;color:#e2eaf5;border-color:#60738e}
+body[data-theme=dark] #cell-context-menu button{color:#e2eaf5!important}
+body[data-theme=winols-classic] #cell-context-menu{background:#000099!important;box-shadow:3px 4px 0 #00004d;border:1px solid #95a9fb!important}
+body[data-theme=winols-classic] #cell-context-menu .context-caption{color:#ffec7c}
+body[data-theme=winols-classic] #cell-context-menu button{color:#f5f7ff!important;background:#000099!important;border:0!important}
+body[data-theme=winols-classic] #cell-context-menu button[aria-checked=true]::before{color:#ffed75}
+body[data-theme=winols-classic] #cell-context-menu button:enabled:is(:focus,:hover){color:white!important;background:#2854d1!important;outline:1px dotted #c5daff!important;outline-offset:-2px}
+
+body[data-theme=winols-classic] #cell-context-menu button:disabled{color:#aebaea!important;opacity:.82}
+body[data-theme=winols-classic] .map-tabs>*{flex-shrink:0}
