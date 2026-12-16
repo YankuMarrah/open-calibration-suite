@@ -111,3 +111,9 @@ Synthetic project tests cover registration, hash and filename checks, refresh, s
 Canvas tests cover reversed corners, scaling, zoom, rotation, overlapping points, off-canvas clipping, original and comparison exclusion, additive selections, Escape, pointer cancellation and a grouped Shift-drag. The box changes selection only.
 
 In the browser, a reverse box selected five working points, five table cells and ten linked bytes. Dragging the group handle raised all five sample values by 5. One Undo restored them with the selection intact. An empty box preserved the group. After rotation at 120% zoom a new box selected six points and twelve bytes. The registered project was checked for selection only. Manual testing of native Windows UI remains outstanding.
+
+## 0.10.6 · WinOLS Classic workspace
+
+The graph test exercises the Classic renderer, high-density sizing, heat and mesh controls, scale and rotation, axis fallback, screen box picking, one group edit and the storage offset for a 2D row. The server test checks the new static assets.
+
+The macOS in-app browser loaded a local synthetic 16 × 16 surface. A box picked 30 cells and the linked view highlighted 60 bytes. A single drag changed 36 bytes and Undo returned to zero changed bytes. A 2D drag on row 3, column 0 changed 280 to 290 while row 0, column 0 stayed 316. Undo returned to zero. Checked menu switching, address listing, linked selection, standalone hex and the return to the Windows appearance. These are UI checks on synthetic data. Manual native Windows UI testing remains outstanding.
