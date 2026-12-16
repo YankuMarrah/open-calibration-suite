@@ -248,8 +248,31 @@ console.log('PASS: scaled, rotated and zoomed 3D boxes, overlap, union, cancella
  assert.deepEqual(edits[0].map(e=>[e.index,e.value]),[[0,20],[3,10]]);
  p.slice=true;p.row=1;
  box.graph(c,field,field.originals,p,false,options);
+ assert.equal(c.contextAt(event(300,127.5)).point.index,4);
+ assert.equal(c.contextAt(event(300,12)).point,null);
+ assert.equal(c.contextAt(null).point,null);
  c.onpointerdown(event(300,127.5));c.onpointermove(event(300,110));c.onpointerup();
  assert.deepEqual(edits[1].map(e=>[e.index,e.value]),[[4,60]]);
  assert.deepEqual(field.originals,[10,40,90,0,50,100]);
  console.log('PASS: Classic heat and mesh, physical and fallback axes, HiDPI, box selection, Z group delta and 2D row offsets');
+}
+
+{
+ const points=[{x:300,y:125},{x:601,y:120}];
+ const rect={left:100,top:50,width:1200,height:500};
+ assert.equal(G.hitTest(points,rect,704,304),0);
+ assert.equal(G.hitTest(points,rect,715,304),null);
+ assert.equal(G.hitTest(points,rect,1302,290),null);
+ const menu=require('../web/context-menu.js');
+ assert.deepEqual(menu.place(990,690,210,500,1000,700),[786,196]);
+ assert.deepEqual(menu.place(-4,15,220,300,196,200),[0,0]);
+ const field={key:'z',rows:3,cols:3,values:[0,0,0,0,0,1,0,0,0],originals:Array(9).fill(0)};
+ const shape=indices=>menu.shape(indices.map(index=>({index,key:'z'})),field);
+ assert.deepEqual(shape([5,1,4,2]),{rows:2,cols:2,rectangle:true,changed:true});
+ assert.equal(shape([1,2,4]).rectangle,false);
+ assert.equal(shape([1]).changed,false);
+ assert.equal(shape([]).rectangle,false);
+ assert.equal(menu.native({closest:s=>s.includes('input')}),true);
+ assert.equal(menu.native({closest:s=>s.includes('input')||s.includes('data-cell')}),false);
+ console.log('PASS: context hit testing, viewport clamping, selection shape and native text editing');
 }

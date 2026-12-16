@@ -19,8 +19,8 @@ class ServerTests(unittest.TestCase):
 
     def test_current_assets_and_version(self):
         with urllib.request.urlopen(self.url+'/api/info') as r:
-            info=json.load(r);self.assertEqual(info['version'],'0.10.6');self.assertTrue(info['ready'])
-        for name in ['classic.css','surface.js','classic.js','file-workflow.js','appearance.js','app.js','graph.js','window-manager.js','table-tools.js','table-toolbox.js']:
+            info=json.load(r);self.assertEqual(info['version'],'0.10.7');self.assertTrue(info['ready'])
+        for name in ['context-menu.js','classic.css','surface.js','classic.js','file-workflow.js','appearance.js','app.js','graph.js','window-manager.js','table-tools.js','table-toolbox.js']:
             with urllib.request.urlopen(self.url+'/'+name) as r:self.assertEqual(r.status,200)
         self.assertIn('id="workspace-files"',self.html)
         self.assertIn('id="load-error"',self.html)

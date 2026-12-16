@@ -191,5 +191,5 @@ const ClassicDesk=(()=>{
   if(!enabled())old.querySelector('[data-layout]').closest('.menu').append($('window-list'));
   document.querySelector('.aside-title').textContent=enabled()?'Projects, Versions & Maps':'PARAMETER EXPLORER';
  }
- return {init,enabled,tree,tabs,appearance,sync,surface};
+ return {init,enabled,tree,tabs,view,appearance,sync,surface};
 })();

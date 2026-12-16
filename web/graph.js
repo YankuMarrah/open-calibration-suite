@@ -16,6 +16,16 @@ const GraphView={
   const r=Math.floor(index/cols),c=index%cols,z=(v-lo)/range*115,zoom=state.zoom||1,x=(c/(cols-1)-.5)*220,y=(r/(rows-1)-.5)*190;
   return{x:300+(x*Math.cos(state.angle)-y*Math.sin(state.angle))*zoom,y:140+((x*Math.sin(state.angle)+y*Math.cos(state.angle))*state.tilt-z)*zoom};
  },
+ // Right clicks use screen pixels, independent of the backing bitmap size.
+ hitTest(points,rect,x,y){
+  let distance=10,nearest=null;
+  points.forEach((point,i)=>{
+   if(point.x<0||point.y<0||point.x>600||point.y>250)return;
+   const d=Math.hypot(rect.left+point.x*rect.width/600-x,rect.top+point.y*rect.height/250-y);
+   if(d<=distance){distance=d;nearest=i;}
+  });
+  return nearest;
+ },
  // Only working-point centres on the visible canvas participate, even when
  // several grid positions project onto the same pixel.
  boxIndices(points,x0,y0,x1,y1){
@@ -48,8 +58,9 @@ function graph(canvas,f,source,p,rawMode,{safeRun,commit,refresh,onSelect,onBoxS
  }
  const ctx=canvas.getContext('2d'),surface=f.rows>1&&f.cols>1,state=p.graphs.get(f.key)||{angle,tilt:.55,zoom:1,original:true,comparison:true};p.graphs.set(f.key,state);
  const values=[...source];let points=[],drag=null,range=1,lo=0;
+ const controls=[];
  const bar=document.createElement('div');bar.className='graph-controls';
- function button(label,fn){const b=document.createElement('button');b.textContent=label;b.type='button';b.onclick=fn;bar.append(b);return b;}
+ function button(label,fn){const b=document.createElement('button');b.textContent=label;b.type='button';b.onclick=fn;bar.append(b);controls.push(b);return b;}
  const originalButton=button('Original overlay',()=>{state.original=state.original===false;draw();});
  const compareButton=button('Comparison overlay',()=>{state.comparison=state.comparison===false;draw();});compareButton.disabled=!f.comparison;
  const loaded=f.comparisons||[],slotButtons=[];
@@ -234,6 +245,13 @@ function graph(canvas,f,source,p,rawMode,{safeRun,commit,refresh,onSelect,onBoxS
   document.addEventListener?.('keydown',escape,true);
   draw();
  }
+ canvas.tabIndex=0;
+ canvas.contextAt=event=>{
+  const rect=canvas.getBoundingClientRect();
+  const index=event&&!drag?GraphView.hitTest(points,rect,event.clientX,event.clientY):null;
+  return {key:f.key,surface,point:index===null?null:{key:f.key,index:index+base},
+   controls:controls.filter(b=>b!==handle&&b!==allButton&&!(b===compareButton&&b.disabled)&&!slotButtons.some(slot=>slot.button===b))};
+ };
  canvas.onpointerdown=e=>{
   if(e.button!==0||drag)return;
   const rect=canvas.getBoundingClientRect();

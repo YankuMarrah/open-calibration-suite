@@ -58,3 +58,27 @@ console.log('PASS: shipped HTML/script startup, menu wiring, classic default and
  console.log('PASS: actual diff menu pagination/filter reset, current-page CSV, direct hex inspection and no edit endpoints');
 
 })().catch(e=>{console.error(e);process.exitCode=1;});
+
+// Exercise the real global menu listeners without a clipboard or a BIN.
+{
+ const listeners={},body=new Node(),target=new Node();
+ const env={document:{body,querySelectorAll:()=>[],addEventListener:(k,v)=>listeners[k]=v},
+  window:{innerWidth:900,innerHeight:500,addEventListener(){}},el:(tag,text)=>Object.assign(new Node(),{textContent:text}),
+  $:id=>ids.get(id),panels:new Map()};
+ vm.runInNewContext(fs.readFileSync('web/context-menu.js','utf8')+';WorkspaceMenu.init();',env);
+ target.closest=()=>null;target.getBoundingClientRect=()=>({left:22,top:45,height:20});
+ let prevented=0;
+ const event={target,clientX:890,clientY:430,preventDefault:()=>prevented++,stopPropagation(){}};
+ listeners.contextmenu(event);
+ assert.equal(prevented,1);
+ const popup=body.children[0];
+ assert.equal(popup.children[0].textContent,'Workspace');
+ assert.equal(popup.children.find(b=>b.textContent==='Tile windows').disabled,true);
+ let removed=false;popup.remove=()=>removed=true;
+ listeners.keydown({...event,key:'Escape'});
+ assert(removed);
+ target.closest=s=>s.includes('input');
+ listeners.contextmenu(event);assert.equal(prevented,2);
+ assert.equal(body.children.length,1);
+ console.log('PASS: workspace context event, disabled commands, Escape and text input exemption');
+}
