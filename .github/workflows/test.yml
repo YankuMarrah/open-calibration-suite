@@ -32,6 +32,7 @@ jobs:
       - run: node --check web/file-workflow.js
       - run: node --check web/appearance.js
       - run: node --check web/latest-project.js
+      - run: node --check web/map-list.js
       - run: node --check web/app.js
       - run: node --check web/graph.js
       - run: python tools/source_check.py

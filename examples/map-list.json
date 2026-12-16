@@ -1,0 +1,5 @@
+[
+  {"Name":"Surface example","Address":16,"Columns":4,"Rows":3},
+  {"Name":"Scalar example","Address":62,"Columns":1,"Rows":1},
+  {"Name":"Outside binary","Address":128,"Columns":1,"Rows":1}
+]

@@ -129,3 +129,9 @@ body[data-theme="winols"] .welcome{background:#eef1f5;border:1px solid #8d99a8;c
 .graph-controls .box-select[aria-pressed="true"]{
  background:#124e85!important;color:#fff!important;outline:2px solid #39cced!important
 }
+
+.map-review{overflow-wrap:anywhere;margin-top:12px}
+.map-review>div:first-of-type{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:10px 0}
+.map-results{max-height:42vh;overflow:auto}
+.map-results>div{display:grid;grid-template-columns:minmax(70px,1fr) 2fr 1fr 2fr;align-items:center;gap:8px;padding:5px;border-bottom:1px solid #8886}
+.map-results button{white-space:normal;overflow-wrap:anywhere;text-align:left}
