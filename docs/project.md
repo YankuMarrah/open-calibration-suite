@@ -20,3 +20,11 @@ The root contains `outputs/OCS-SW0003/current.json`. The pointer names a numeric
 Each new release may change the reviewed mutable ranges and bit masks. The fixed profile digest covers all other fields except the revision. The checksum engine remains unchanged. The Suite checks masks before verification and before and after copy repair. Any mismatch requires reviewing the release and registration. Never accept unfamiliar hashes just to clear a refusal.
 
 When using a synchronized folder, make the project and Suite available offline and wait for both to finish syncing. If unavailable, the file pickers still work. Keep the registration, private project material and generated data out of Git and distribution packages.
+
+## Checksum profiles
+
+When the user opens a pair manually, the local editor compares both SHA-256 hashes with the registered release. The authenticated same-origin profile endpoint accepts no filenames, paths or settings. A match runs the same release validation as **Open latest project**. A mismatch leaves the profile inactive. A registration error blocks correction. Reopening files clears prior bindings and drafts.
+
+For a new variant, start with **Checksum Manager → Profile draft**. Record the family, exact software identifier and evidence for coverage and storage. Export the draft before changing workspaces. Reopening a draft requires both original fingerprints. The draft is inert metadata. The loader ignores additional properties and rejects a different format, state or file pair.
+
+Adding executable support requires a reviewed engine and a separate trusted registration. Establish independent known answers, original failure expectations, covered ranges, dependency order, protected bytes and masks, output destinations and signature policy. Compare results with an independent checker on unchanged and altered samples. Test wrong inputs, boundary edits, rejected protected writes, repeat verification and preservation of every unrelated byte. Keep private validation inputs outside the repository. Renaming a draft or changing a hash cannot establish compatibility.

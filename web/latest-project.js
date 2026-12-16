@@ -33,17 +33,23 @@ async function fetchLatestProject() {
     bytes[key] = unbase64(bundle[key]);
     if (await sha(bytes[key]) !== bundle.sha256[key]) throw Error('Project hash mismatch');
   }
-  const profile = JSON.parse(new TextDecoder().decode(bytes.profile));
-  if (profile.base_sha256 !== bundle.sha256.bin) throw Error('Wrong original for checksum profile');
-  const engine = projectEngine(profile, bytes.bin);
-  const failures = engine.verify(bytes.bin).checks.filter(c => !c.ok).map(c => c.name);
-  if (failures.length && (failures.length !== 1 || failures[0] !== 'RSA/MD5 signature'))
-    throw Error('Unexpected original checksum failure. Revalidate this project.');
-  const note = failures.length ? 'Original check failed · ' + failures.join(', ') : 'Original checks passed';
+  const project = await registeredProfile(bundle, bytes.bin, bundle.sha256.xdf);
   return {
-    xdf:new File([bytes.xdf],bundle.names.xdf), bin:new File([bytes.bin],bundle.names.bin),
-    project:{revision:bundle.revision, profile, engine, note, reviews:bundle.reviews}
+    xdf:new File([bytes.xdf],bundle.names.xdf), bin:new File([bytes.bin],bundle.names.bin), project
   };
+}
+
+async function registeredProfile(bundle, seed, xdfHash) {
+  const bytes=unbase64(bundle.profile);
+  if(await sha(bytes)!==bundle.sha256.profile || await sha(seed)!==bundle.sha256.bin ||
+     bundle.sha256.xdf!==xdfHash)throw Error('Project profile fingerprint mismatch');
+  const profile=JSON.parse(new TextDecoder().decode(bytes));
+  if(profile.base_sha256!==bundle.sha256.bin)throw Error('Wrong original for checksum profile');
+  const engine=projectEngine(profile,seed);
+  const baseline=engine.verify(seed);
+  ChecksumAudit.checkBaseline(baseline);
+  const note=baseline.ok?'Original checks passed':'Original check failed · RSA/MD5 signature';
+  return {revision:bundle.revision,profile,engine,note,reviews:bundle.reviews,profileHash:bundle.sha256.profile};
 }
 
 function annotateProject(definition, project) {

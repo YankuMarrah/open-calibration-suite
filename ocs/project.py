@@ -42,20 +42,32 @@ def profile_digest(profile):
     return hashlib.sha256(json.dumps(fixed,sort_keys=True,separators=(',',':')).encode()).hexdigest()
 
 
-def load_latest():
+def match_checksum_profile(original, xdf_sha256):
+    """Only disclose a profile for an already opened, exact registered pair."""
+    if not config_path().is_file():
+        return None
+    pair = load_latest((hashlib.sha256(original).hexdigest(), xdf_sha256))
+    if pair is None:
+        return None
+    return {k: pair[k] for k in ('revision', 'sha256', 'profile', 'reviews')}
+
+
+def load_latest(expected=None):
     registration = config_path()
     check(registration.is_file(), 'No local project registered. See README under Open latest project, or choose an XDF and BIN.')
     try:
-        return _load(registration)
+        return _load(registration, expected)
     except (OSError, RuntimeError):
         raise ValueError('Project files unavailable. Check your local registration and offline sync.') from None
     except (KeyError, TypeError, AttributeError, UnicodeError, json.JSONDecodeError):
         raise ValueError('Invalid project metadata. Check your local registration and release.') from None
 
 
-def _load(registration):
+def _load(registration, expected):
     settings = json.loads(read(registration.parent.resolve(), registration.name, 16384))
     check(settings['format'] == 1)
+    if expected and settings['target_sha256'] != expected[0]:
+        return None
     root = (registration.parent / settings['root']).resolve(strict=True)
     manifest = json.loads(read(root, 'outputs/OCS-SW0003/current.json', 16384))
     rev = manifest['revision']
@@ -66,6 +78,8 @@ def _load(registration):
     for key in ('xdf','bin','profile','guard','policy'):
         check(re.fullmatch('[0-9a-f]{64}', hashes[key]))
     check(hashes['bin'] == settings['target_sha256'], 'Unexpected original BIN. Check the project registration.')
+    if expected and hashes['xdf'] != expected[1]:
+        return None
     check(hashes['guard'] == settings['guard_sha256'], 'The published checksum guard requires review.')
     check(hashlib.sha256((APP/'web/checksum.js').read_bytes()).hexdigest() == settings['engine_sha256'],
           'The registered checksum engine has changed. Revalidate the project.')

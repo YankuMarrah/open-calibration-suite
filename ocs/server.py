@@ -14,7 +14,7 @@ from pathlib import Path
 from .core import Definition, Editor
 from . import __version__
 from .ols_inspect import inspect_ols
-from .project import load_latest
+from .project import load_latest, match_checksum_profile
 
 WEB=Path(__file__).resolve().parent.parent/'web'
 
@@ -42,7 +42,7 @@ def make_server(port=8765):
         def do_GET(self):
             if not self.valid_host(): return self.send({'error':'Invalid host'},403)
             if self.path=='/api/info':return self.send({'version':__version__,'editor':'local','ready':True})
-            files={'/context-menu.js':('context-menu.js','text/javascript'),'/classic.css':('classic.css','text/css'),'/classic.js':('classic.js','text/javascript'),'/surface.js':('surface.js','text/javascript'),'/latest-project.js':('latest-project.js','text/javascript'),'/storage-views.js':('storage-views.js','text/javascript'),'/workspace-layout.js':('workspace-layout.js','text/javascript'),'/':('index.html','text/html'),'/app.js':('app.js','text/javascript'),'/style.css':('style.css','text/css'),'/checksum.js':('checksum.js','text/javascript'),'/graph.js':('graph.js','text/javascript'),'/appearance.js':('appearance.js','text/javascript'),'/file-workflow.js':('file-workflow.js','text/javascript'),'/window-manager.js':('window-manager.js','text/javascript'),'/table-tools.js':('table-tools.js','text/javascript'),'/table-toolbox.js':('table-toolbox.js','text/javascript')}
+            files={'/checksum-manager.js':('checksum-manager.js','text/javascript'),'/checksum-audit.js':('checksum-audit.js','text/javascript'),'/checksum-manager.css':('checksum-manager.css','text/css'),'/context-menu.js':('context-menu.js','text/javascript'),'/classic.css':('classic.css','text/css'),'/classic.js':('classic.js','text/javascript'),'/surface.js':('surface.js','text/javascript'),'/latest-project.js':('latest-project.js','text/javascript'),'/storage-views.js':('storage-views.js','text/javascript'),'/workspace-layout.js':('workspace-layout.js','text/javascript'),'/':('index.html','text/html'),'/app.js':('app.js','text/javascript'),'/style.css':('style.css','text/css'),'/checksum.js':('checksum.js','text/javascript'),'/graph.js':('graph.js','text/javascript'),'/appearance.js':('appearance.js','text/javascript'),'/file-workflow.js':('file-workflow.js','text/javascript'),'/window-manager.js':('window-manager.js','text/javascript'),'/table-tools.js':('table-tools.js','text/javascript'),'/table-toolbox.js':('table-toolbox.js','text/javascript')}
             if self.path not in files:return self.send({'error':'Not found'},404)
             name,kind=files[self.path]; data=(WEB/name).read_bytes()
             if name=='index.html':data=data.replace(b'__TOKEN__',token.encode())
@@ -73,7 +73,12 @@ def make_server(port=8765):
                     else:
                         e=self.server.editor
                         if e is None:raise ValueError('Open XDF and BIN first')
-                        if self.path=='/api/read':
+                        if self.path=='/api/checksum-profile':
+                            if origin!=f'http://127.0.0.1:{self.server.server_port}':
+                                return self.send({'error':'Invalid origin'},403)
+                            if data!={}:raise ValueError('Profile matching accepts no paths or overrides')
+                            result={'match':match_checksum_profile(e.original,e.definition.sha256)}
+                        elif self.path=='/api/read':
                             result=e.read(data['key'])
                             if data.get('overlays') is True:
                                 result['comparisons']=[dict(slot=slot,name=c.name,values=field['values'],raw=field['raw']) for slot,c in sorted(self.server.comparisons.items()) for field in [c.read(data['key'])]]

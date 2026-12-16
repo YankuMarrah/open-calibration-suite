@@ -10,7 +10,7 @@ const ClassicDesk=(()=>{
   View:['!text|Text','!curve|2D','!surface|3D','!linked|Linked views','hex-viewer|Hexdump…','toggle-graph|Toggle table / graph|F11',null,'pref-originals|Original cell values','pref-heatmap|Table colors','pref-reverseRows|Reverse rows','pref-reverseColumns|Reverse columns',null,'@winols-classic|WinOLS Classic','@winols|WinOLS-inspired','@classic|Classic Windows','@dark|Modern Dark'],
   Selection:['!box|Box select in 3D|Alt+drag','select-row|Select row','select-column|Select column','select-all-cells|Select all',null,'!changes|Select changed cells','!invert|Invert selection','!clear|Select nothing'],
   Search:['find-parameter|Find map…|Ctrl+F','!next|Find next','!previous|Find previous',null,'difference-list|Find differences…','hex-viewer|Go to address in hexdump…'],
-  Miscellaneous:['profile|Load checksum profile…','checksum|Verify / repair copy',null,'export-layout|Save workspace layout…','import-layout|Restore workspace layout…'],
+  Miscellaneous:['profile|Load checksum profile…','checksum|Checksum Manager…',null,'export-layout|Save workspace layout…','import-layout|Restore workspace layout…'],
   Window:['#cascade|Cascade','#tile|Tile','restore-windows|Restore all','next-window|Next window|Ctrl+F6','close-panels|Close all',null,'difference-list|Differences…','comparison-slots|Comparisons…'],
   '?':['workflow-help|Editing quick guide','feature-status|Features and limitations…']
  };

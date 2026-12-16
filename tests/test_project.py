@@ -57,6 +57,20 @@ class ProjectTests(unittest.TestCase):
                              names=dict(xdf='demo.xdf',bin='demo.bin'),sha256=hashes)
         self.pointer.write_text(json.dumps(self.manifest))
 
+    def test_checksum_match_requires_registered_pair(self):
+        xdf = digest(self.xdf)
+        matched = project.match_checksum_profile(self.binary, xdf)
+        self.assertEqual(set(matched), {'revision', 'profile', 'reviews', 'sha256'})
+        self.assertEqual(matched['revision'], 1)
+        self.assertIsNone(project.match_checksum_profile(self.binary, 'other'))
+        self.assertIsNone(project.match_checksum_profile(self.binary + b'x', xdf))
+        self.manifest['sha256']['profile'] = '0'*64
+        self.pointer.write_text(json.dumps(self.manifest))
+        with self.assertRaisesRegex(ValueError, 'hashes'):
+            project.match_checksum_profile(self.binary, xdf)
+        self.config.unlink()
+        self.assertIsNone(project.match_checksum_profile(self.binary, xdf))
+
     def test_refresh_and_bounds(self):
         bundle = project.load_latest()
         self.assertEqual(bundle['reviews'], {'1':['z']})
@@ -99,6 +113,14 @@ class ProjectTests(unittest.TestCase):
         post('edit',{'changes':[{'key':key,'index':0,'value':2.1}]})
         before = post('save')
         self.assertTrue(before['receipt']['changes'])
+        for kwargs in [dict(caller=''), dict(key='wrong'), dict(payload={'profile':'override'})]:
+            with self.assertRaises(HTTPError):
+                post('checksum-profile', **kwargs)
+        match = post('checksum-profile')['match']
+        self.assertEqual(match['profile'], pair['profile'])
+        self.assertNotIn('bin', match)
+        self.assertNotIn('xdf', match)
+        self.assertEqual(before,post('save'))
         self.assertEqual(post()['revision'],1)
         (self.root/'work/v11/target.bin').write_bytes(b'wrong')
         with self.assertRaises(HTTPError):post()

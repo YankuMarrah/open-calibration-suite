@@ -2,7 +2,7 @@
 
 An offline, local-first binary calibration editor with an original desktop-style workbench: searchable categories, multiple parameter panels, editable tables and axes, switches, curve dragging, rotatable 3D surfaces, original comparisons, bulk selection, undo/redo, edit receipts and separate BIN downloads.
 
-**Local editor 0.10.7.** This is an independent implementation, unaffiliated with TunerPro. Definition storage support does not establish correct firmware semantics, safe settings, or flash readiness. No ECU flashing is implemented.
+**Local editor 0.10.8.** This is an independent implementation, unaffiliated with TunerPro. Definition storage support does not establish correct firmware semantics, safe settings, or flash readiness. No ECU flashing is implemented.
 
 Classic Windows is the main interface we are continuing to develop. The application opens user-selected XDF and BIN files; no demo is loaded automatically. `examples/` contains optional invented fixtures for trying the controls.
 
@@ -24,7 +24,7 @@ Do not open `web/index.html` directly or use Dropbox's HTML preview as the edito
 
 Choose **File → Open latest project** or the matching toolbar button. Each click reads the latest validated release from the registered local project. The filenames and revision appear above the editor. The original BIN stays unchanged. **Save edited BIN** creates a separate download. Loading a project asks before discarding unsaved edits. Failed verification leaves the current workspace open.
 
-**Reload selected files** reopens the pair already selected. **Open latest project** checks for a new published revision. Neither action scans Downloads or chooses a BIN by date. Selecting a file manually returns to ordinary file mode and clears the project profile. The other selected file remains available.
+**Reload selected files** reopens the pair already selected. **Open latest project** checks for a new published revision. Neither action scans Downloads or chooses a BIN by date. Opening a pair clears the prior profile. The manager checks a manually selected pair against the current registration and attaches the profile only on an exact match. The other selected file remains available.
 
 The initial supported publisher is the SW0003 definition project. Its exact original, reviewed fields and checksum settings are local. The Suite displays per-field warnings and the original checksum result. Its separate repair command enforces the registered engine, checksum profile and protected bits. See [local registration](docs/project.md). Generic XDF and BIN selection works without registration.
 
@@ -52,7 +52,7 @@ File/Edit/Tools menus use the same operations as the toolbar. Each parameter ope
 - **XDF:** choose definition, inspect definition information and unsupported constructs, export an item-summary CSV. Definition authoring/writeback remains future work.
 - **View:** themes, parameter search, table/graph switch, original values, cell colors, reverse display rows or columns. Reversing display never changes stored addressing.
 - **Compare:** four external BIN slots of the same size, with one active slot used for per-cell comparison and working-minus-comparison differences, and a paged byte-difference list (100 rows per page), address-range filters, per-page CSV export and direct hex inspection. Without an external BIN, the list compares against the opened original. Use **Compare → Comparison slots** to load, replace, activate or remove a slot. The quick-open command replaces slot 1. Loading activates the selected slot; removing it selects the lowest remaining slot. Slot names and the active number appear in editors. Comparisons stay in memory and reset when a workspace opens/closes. They cannot write working bytes; explicit copy-from-comparison still requires the table toolbox preview. Graph overlays can display the active slot or all loaded slots; comparison bytes remain read-only.
-- **Tools:** compatible checksum profile and a read-only, addressable hex view.
+- **Tools:** Checksum Manager, profile import and a read-only, addressable hex view.
 - **Window:** tile/cascade/next, restore all, close all, activate or restore a named open window.
 - **Help:** quick guide and explicit implemented/not-implemented status.
 
@@ -60,11 +60,16 @@ Shortcuts: Ctrl/Cmd+S saves a separate BIN, Ctrl/Cmd+F focuses search, F11 toggl
 
 There is no hardware communication in this release. See the [feature coverage and next priorities](docs/feature-coverage.md).
 
-## Checksum plugin
+## Checksum Manager
 
-The inherited ME7 SW0003 engine is optional and unchanged. It is **not universal** and XDF checksum/plugin entries are not executed. For manual file selection, import your locally held validated v37 `checksum-profile.json` using **Checksum profile**. The app pins the exact profile file hash, requires the exact original BIN hash, and refuses protected code/layout changes before repair. An edited baseline or another ECU is refused.
+Choose **Open latest project** or select the registered original BIN and XDF manually. Click **Checksum Manager** on the toolbar or the **Checksums** indicator in the status bar. It is also under **Tools** or **Miscellaneous** in WinOLS Classic.
 
-**Verify / repair copy** verifies the current buffer; when necessary it downloads a separately named checksummed BIN plus a checksum receipt. It does not replace the working buffer or original. The locally tested reference original itself did not pass all checksum checks; repair was tested on a separate copy. Passing 72 measured checks does not certify hardware behavior. See [checksum provenance](docs/architecture.md).
+1. **Profiles** shows the source, fingerprints and active profile. Automatic recognition requires both hashes to match the current registered release. The optional legacy import accepts only the pinned v37 profile and its exact original BIN. Other files remain editable without checksum support.
+2. **Results** compares the original and working BIN. Edits, undo and redo refresh the working result. Filter by **Failures** or **New failures** and use **Verify again** to recheck the current bytes. Boot descriptor matches are listed separately because they do not measure boot ROM. **Export report** saves local JSON.
+3. **Review repair copy** prepares a separate file in memory, verifies the result and lists each proposed byte change. Review the key warning if shown. Download the receipt and BIN separately. The original, working data and undo history stay unchanged. **Save edited BIN** always exports the raw edits without checksum repair.
+4. **Profile draft** lets you save or reload identification and review notes for the open pair. Drafts cannot enable verification or repair. Keep reports, receipts and drafts private.
+
+Support is limited to the validated Bosch ME7.5 software build. The reference original already fails its RSA/MD5 signature check. A repaired copy can use a **non-factory replacement key**. A passing result does not restore factory authenticity or establish ECU acceptance. There is no flashing or execution of XDF plugins. See [registration and profile development](docs/project.md) and [engine provenance](docs/architecture.md).
 
 ## Tests
 
