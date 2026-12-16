@@ -28,29 +28,33 @@ async function loadWorkspace(x,b,project=null){
  projectSession=project;
  $('profile').disabled=!!project;
  if(project){profile=project.profile;annotateProject(result,project);}
- windows.closeAll();definition=result;original=bytes;panels.clear();windows.setScope(result.sha256);$('panels').replaceChildren();$('search').value='';
+ windows.closeAll();definition=result;original=bytes;panels.clear();windows.setScope(result.sha256);$('panels').replaceChildren();$('search').value='';$('map-filter').value='';
  $('notice').textContent=result.title+' · '+result.items.length+' parameters · '+b.name+' ('+bytes.length.toLocaleString()+' bytes)\n'+result.warnings.join('\n');
  changed=0;renderTree();report(await api('receipt'));updateCommandStates();
  const firstCategory=$('tree').querySelector('details');if(firstCategory)firstCategory.open=true;
  if(project)status('Project v'+project.revision+' · guarded profile loaded · '+project.note+' · 0 changed bytes');
 }
 initializeFileWorkflow({document,enqueue:safeRun,load:loadWorkspace,latest:fetchLatestProject,onError:message=>status('Open failed · '+message),confirmReplace:()=>!changed||confirm('Discard unsaved edits and open the selected files?')});
-function renderTree(){if(!definition)return;const query=$('search').value.toLowerCase(),groups=new Map();for(const item of definition.items){if(![item.title,item.description,...item.categories].join(' ').toLowerCase().includes(query))continue;for(const name of [...new Set(item.categories.length?item.categories:['Uncategorized'])]){if(!groups.has(name))groups.set(name,[]);groups.get(name).push(item);}}
- if(document.body.dataset.theme==='winols-classic'){
-  const table=el('table',undefined,'map-index'),head=el('tr');for(const title of ['Address','Name','Size'])head.append(el('th',title));table.append(head);
-  for(const {item,field}of StorageViews.list(definition.items.filter(i=>[i.title,i.description,...i.categories].join(' ').toLowerCase().includes(query)))){const row=el('tr'),name=el('td'),button=el('button',item.title);button.title=item.title;button.onclick=()=>safeRun(async()=>{await openPanel(item);if(panels.has('__hex'))await openHexWindow(item);});name.append(button);row.append(el('td',field?'0x'+field.address.toString(16):'—'),name,el('td',field?field.rows+'×'+field.cols:'—'));table.append(row);}$('tree').replaceChildren(table);return;
- }
+function renderTree(){if(!definition)return;const query=$('search').value.toLowerCase(),groups=new Map();
+ if(ClassicDesk.enabled())return ClassicDesk.tree(definition.items,query);
+ for(const item of definition.items){if(![item.title,item.description,...item.categories].join(' ').toLowerCase().includes(query))continue;for(const name of [...new Set(item.categories.length?item.categories:['Uncategorized'])]){if(!groups.has(name))groups.set(name,[]);groups.get(name).push(item);}}
  const fragment=document.createDocumentFragment();for(const [name,items]of [...groups].sort((a,b)=>a[0].localeCompare(b[0]))){const d=el('details'),s=el('summary',name+' · '+items.length);d.open=!!query;d.append(s);for(const item of items){const b=el('button',item.title,'tree-item');b.dataset.kind=item.kind;b.onclick=()=>safeRun(()=>openPanel(item));d.append(b);}fragment.append(d);}$('tree').replaceChildren(fragment);}
 $('search').oninput=renderTree;
 async function openPanel(item){
  if(panels.has(item.id)){const existing=panels.get(item.id);if(existing.mode==='minimized')windows.setMode(existing,'normal');windows.activate(existing);return;}
  const p={item,node:el('section',undefined,'panel'),selected:new Map(),graphs:new Map(),fields:new Map(),showGraph:false};
- panels.set(item.id,p);$('panels').append(p.node);windows.register(p);await renderPanel(p);
+ panels.set(item.id,p);$('panels').append(p.node);windows.register(p);
+ if(ClassicDesk.enabled()&&ClassicDesk.surface(StorageViews.payload(item))){
+  p.showGraph=true;windows.setMode(p,'maximized');
+ }
+ await renderPanel(p);
 }
 async function refresh(){for(const p of panels.values())await renderPanel(p);}
 async function commit(changes){const receipt=await api('edit',{changes});report(receipt);await refresh();}
 async function renderPanel(p){
  if(p.utility)return renderHexWindow(p);
+ const blue=ClassicDesk.enabled();
+ p.graphObserver?.disconnect();p.graphObserver=null;
  p.redraw=null;p.hexBox=null;p.hexGrid=null;p.readout=null;
  const plot=el('div',undefined,'linked-plot');
  const graphVisible=p.showGraph||p.linked;
@@ -121,8 +125,8 @@ async function renderPanel(p){
  table.hidden=!p.linked&&p.showGraph&&f.role==='z';area.append(table);
  if(graphVisible&&f.rows*f.cols>1&&!['x','y'].includes(f.role)){
   const canvas=el('canvas');canvas.width=600;canvas.height=250;
-  canvas.setAttribute('aria-label',f.rows>1&&f.cols>1?'3D surface. Box select or Alt-drag to select points. Shift-drag a selected point to move the group.':'Draggable 2D curve');
-  (p.linked?plot:area).append(canvas);
+  canvas.setAttribute('aria-label',f.rows>1&&f.cols>1&&!(blue&&p.slice&&!p.linked)?'3D surface. Box select or Alt-drag to select points. Shift-drag a selected point to move the group.':'Draggable 2D curve');
+  (p.linked||blue?plot:area).append(canvas);
   p.redraw=graph(canvas,f,values,p,rawMode,{
    safeRun,commit,refresh,
    onSelect:index=>pickCell(p,f,index),
@@ -145,8 +149,21 @@ async function renderPanel(p){
   content.append(tools,p.readout,panes);
   tables.append(meta,desc);
   if(!p.cursor||!p.fields.has(p.cursor.key))pickCell(p,payload,0);
+ }else if(blue&&p.redraw&&payload){
+  content.classList.add('classic-graph');
+  const info=el('details',undefined,'map-info');
+  const warningCount=p.item.warnings.length+nodes.slice(4).reduce((n,node)=>n+node.querySelectorAll('.error').length,0);
+  info.append(el('summary','Properties, axes and raw storage'+(payload.disabled?' · Editing disabled':'')+(warningCount?' · '+warningCount+' warnings':'')),meta,desc,...nodes.slice(4));
+  p.readout=el('output',undefined,'map-cursor');
+  content.append(tools,plot,info);
  }else content.append(...nodes.slice(1));
- p.node.replaceChildren(head,content);windows.bind(p,head);updateCommandStates();
+ p.node.replaceChildren(head,content);
+ if(blue){
+  const tabs=ClassicDesk.tabs(p,payload);
+  if(p.readout&&!p.linked){tabs.insertBefore(p.readout,tabs.lastElementChild);paintCursor(p,false);}
+  p.node.append(tabs);
+ }
+ windows.bind(p,head);updateCommandStates();
  if(p.linked&&payload){paintCursor(p,true);await syncLinkedHex(p);}
  if(p.pendingFocus){const desired=p.pendingFocus;p.pendingFocus=null;const target=[...p.node.querySelectorAll('[data-cell]')].find(cell=>cell.dataset.cell===desired.key+':'+desired.index);if(target){target.focus();target.select();}}
 }
@@ -158,7 +175,9 @@ $('profile').onchange=()=>safeRun(async()=>{if(projectSession)throw Error('The p
 $('checksum').onclick=()=>safeRun(async()=>{if(!original||!profile)throw Error('Open BIN and import the validated v37 checksum profile first');if(await sha(original)!==profile.base_sha256)throw Error('Exact original SHA-256 required; checksum refused');const current=await api('save'),engine=projectSession?.engine||ME75Checksum.create(profile,original),bytes=unbase64(current.bin),verification=engine.verify(bytes);if(verification.ok){status(`Checksum profile: ${verification.measured_checks} measured checks passed`);return;}const result=engine.repair(bytes);download(result.bytes,current.name.replace(/\.bin$/,'-checksummed.bin'));download(JSON.stringify({...current.receipt,checksum_recalculated:true,checksum_profile:profile.id,checksum_changes:result.changes,checksum_verification:result.after,output_sha256:await sha(result.bytes)},null,2),'checksum-edit-receipt.json','application/json');status(`Repaired separate copy · ${result.after.measured_checks} measured checks passed · no hardware/flash certification`);});
 window.addEventListener('beforeunload',e=>{if(changed){e.preventDefault();e.returnValue='';}});
 
-initializeAppearance({safeRun,refresh:async()=>{renderTree();await refresh();},panels,windows});
+ClassicDesk.init();
+initializeAppearance({safeRun,refresh:async()=>{ClassicDesk.appearance();renderTree();await refresh();updateCommandStates();},panels,windows});
+ClassicDesk.appearance();
 initializeWorkbenchMenus();
 
 function showTool(title,nodes){
@@ -280,6 +299,7 @@ function updateCommandStates(){
  for(const id of ['comparison-slots','export-layout','import-layout','save','receipt','checksum','compare-file','close-workspace','definition-info','item-summary','clear-comparison','difference-list','hex-viewer'])$(id).disabled=!loaded;
  for(const id of ['toggle-graph','select-all-cells'])$(id).disabled=!panel;
  for(const id of ['copy-cells','paste-cells','revert-cells','select-row','select-column','table-toolbox','interpolate-x','interpolate-y','interpolate-xy','smooth-cells'])$(id).disabled=!selected;
+ ClassicDesk.sync(panel);
  for(const button of document.querySelectorAll('[data-command]')){const target=$(button.dataset.command);button.disabled=target.disabled;}
 }
 updateCommandStates();
@@ -400,6 +420,10 @@ async function renderHexWindow(p){
 function setCursor(p,f,index,reveal=false,follow=true){
  const address=StorageViews.address(f,index);
  p.cursor={key:f.key,index,address,width:f.bits/8};
+ if(ClassicDesk.enabled()&&p.slice&&!p.linked&&p.showGraph&&f.role==='z'&&p.row!==Math.floor(index/f.cols)){
+  p.row=Math.floor(index/f.cols);
+  safeRun(()=>panels.get(p.item.id)===p&&renderPanel(p));
+ }
  paintCursor(p,reveal);
  const h=panels.get('__hex');
  if(p.linked&&p.hexBox&&p.node.contains(p.hexBox))safeRun(()=>panels.get(p.item.id)===p&&syncLinkedHex(p));
@@ -444,6 +468,7 @@ function pickCell(p,f,index,follow=true){
  p.selected.set(f.key+':'+index,{key:f.key,index,current:TableToolbox.values(field)[index],mode:field.mode});
  p.anchor={key:f.key,index};
  setCursor(p,field,index,true,follow);
+ if(ClassicDesk.enabled())status(p.item.title+' · 1 selected · file 0x'+p.cursor.address.toString(16));
 }
 function paintCursor(p,reveal){
  const c=p.cursor;
@@ -454,7 +479,7 @@ function paintCursor(p,reveal){
   if(current&&reveal&&!cell.closest('table').hidden)cell.scrollIntoView({block:'nearest',inline:'nearest'});
  }
  p.redraw?.();
- if(!p.linked||!c||!p.readout)return;
+ if(!c||!p.readout)return;
  const f=p.fields.get(c.key);
  if(!f)return;
  const value=TableToolbox.values(f)[c.index];

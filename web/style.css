@@ -78,13 +78,6 @@ body[data-theme="winols"] button{background:#e5e8ec;box-shadow:none;border:1px s
 
 body[data-theme="winols"] .welcome{background:#eef1f5;border:1px solid #8d99a8;color:#1d2f46}body[data-theme="winols"] .welcome small,body[data-theme="winols"] .tiles>div{color:#315d8c}body[data-theme="winols"] .tiles{color:#315d8c}
 
-body[data-theme="winols-classic"]{font:12px Tahoma,sans-serif;color:#111;background:#808080}
-body[data-theme="winols-classic"] header{background:linear-gradient(90deg,#001b79,#abc6e3)}
-body[data-theme="winols-classic"] #tree,body[data-theme="winols-classic"] #tree button,body[data-theme="winols-classic"] td input,body[data-theme="winols-classic"] .hex-grid{background:#000080;color:#c0d7ff;font:12px 'Courier New',monospace}
-body[data-theme="winols-classic"] th{background:#000080;color:#7fffff;border-color:#aaa}
-body[data-theme="winols-classic"] td small{background:#000080;color:#91a9de}
-body[data-theme="winols-classic"] td input.modified{background:#000080;color:#ffff00}
-body[data-theme="winols-classic"] td input.selected{background:#2678a5;color:#fff;outline:1px solid #ffff00}
 .map-index{width:100%;table-layout:fixed}.map-index th,.map-index td{min-width:0;padding:2px;border:0;overflow:hidden;text-overflow:ellipsis}.map-index th:first-child{width:56px}.map-index th:last-child{width:58px}.map-index button{width:100%;padding:2px;text-align:left;border:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:transparent;color:inherit}.map-index tr:hover{background:#2678a5;color:#fff}
 .hex-controls{display:flex;gap:5px;flex-wrap:wrap;padding:5px}.hex-controls input{width:110px}.hex-grid{font:12px 'Courier New',monospace;overflow:auto;padding:5px;background:#111d30;color:#d7e8ff}.hex-row{display:flex;align-items:center;gap:3px;white-space:nowrap}.hex-address{width:62px;flex-shrink:0;color:#80e8ff}.hex-byte{font:inherit!important;min-width:23px!important;padding:2px!important;border:0!important;background:transparent!important;color:inherit!important;box-shadow:none!important}.hex-byte.in-map{background:#235c98!important;color:#fff!important}.hex-byte.changed{color:#ffff00!important}.hex-byte.cursor{outline:1px solid #ffff00!important}.hex-bars{display:flex;align-items:flex-end;height:21px;gap:1px;margin-left:6px;border-left:1px solid #aaa;padding-left:3px}.hex-bars span{display:block;width:4px;background:#afc7ed}.hex-window .editor-content{background:#ece9d8}.hex-match{padding:4px;font-size:11px;white-space:pre-wrap}
 

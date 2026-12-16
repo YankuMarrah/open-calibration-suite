@@ -100,12 +100,15 @@ function createWindowManager({host,panels,render,namespace,onActive=()=>{}}) {
     }
     paint(panel);
   }
-  function close(panel){remember(panel);panel.node.remove();panels.delete(panel.item.id);active=null;const next=[...panels.values()].pop();if(next)activate(next);else{updateList();onActive(null);}}
+  function close(panel){panel.graphObserver?.disconnect();remember(panel);panel.node.remove();panels.delete(panel.item.id);active=null;const next=[...panels.values()].pop();if(next)activate(next);else{updateList();onActive(null);}}
   function arrange(layout){
     const list=[...panels.values()],b=bounds(),rects=layout==='tile'?WindowGeometry.tile(list.length,b):null;
     list.forEach((p,i)=>{p.mode='normal';p.rect=rects?rects[i]:WindowGeometry.clamp({...p.rect,x:(i%8)*26,y:(i%8)*26},b);paint(p);remember(p);});updateList();
   }
   function next(){const list=[...panels.values()];if(list.length){const index=list.findIndex(p=>p.item.id===active);const p=list[(index+1)%list.length];if(p.mode==='minimized')setMode(p,'normal');activate(p);}}
+  if(typeof ResizeObserver!=='undefined')new ResizeObserver(()=>{
+    for(const p of panels.values())if(p.mode==='maximized')paint(p);
+  }).observe(host);
   window.addEventListener('resize',()=>{for(const p of panels.values()){p.rect=WindowGeometry.clamp(p.rect,bounds());paint(p);}});
   return {setRect(panel,rect){panel.rect=WindowGeometry.clamp(rect,bounds());remember(panel);paint(panel);},register,bind,activate,activePanel,setMode,close,arrange,next,updateList,setScope(value){scope=String(value);active=null;updateList();},closeAll(){for(const p of [...panels.values()])close(p);}};
 }

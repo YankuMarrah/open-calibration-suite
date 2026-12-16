@@ -207,3 +207,49 @@ assert(!controls[0].children.some(c=>c.textContent==='Box select'));
  assert.equal(writes.length,1);
 }
 console.log('PASS: scaled, rotated and zoomed 3D boxes, overlap, union, cancellation, overlays and one grouped Shift-drag');
+
+// WinOLS Classic uses the same projection for painting, hit tests and edits.
+{
+ const S=require('../web/surface.js');
+ const view={angle:.36,tilt:.55,zoom:1};
+ assert.equal(S.color(-.01),S.color(0));assert.equal(S.color(5),S.color(1));
+ assert.equal(S.color(.5),'rgb(28,239,0)');
+ for(const angle of [0,.36,1.57,2.8,-1,-2.5]){
+  const camera={...view,angle,zoom:1.2};
+  const q=S.project(0,1,.3,camera),r=S.project(0,1,.4,camera);
+  assert(Math.abs(G.delta(q.y-r.y,100,true,camera)-10)<1e-9);
+ }
+ vm.runInContext(fs.readFileSync('web/surface.js','utf8'),box);
+ box.window={devicePixelRatio:2};
+ document.body.dataset.theme='winols-classic';
+ const fills=[],labels=[],edits=[],selections=[];
+ const drawContext=new Proxy({createLinearGradient:()=>({addColorStop:noop}),fillText:t=>labels.push(t),closePath:()=>fills.push(1)},
+  {get:(o,k)=>o[k]??noop});
+ const c={...canvas,clientWidth:900,clientHeight:440,getContext:()=>drawContext,style:{}};
+ const field={key:'z',rows:2,cols:3,scale:1,bias:0,originals:[10,40,90,0,50,100]};
+ const p={selected:new Map(),graphs:new Map(),fields:new Map([['x',{role:'x',values:[1000,2000,3000],units:'rpm'}]])};
+ const options={safeRun:fn=>fn(),refresh:noop,commit:async changes=>edits.push(Array.from(changes)),
+  onBoxSelect:indices=>{selections.push([...indices]);for(const index of indices)p.selected.set('z:'+index,{key:'z',index});}};
+ box.graph(c,field,field.originals,p,false,options);
+ assert.equal(c.width,1800);assert.equal(c.height,880);
+ assert.equal(fills.length,6); // 2 quads, each 2 triangles and one mesh outline
+ assert(labels.includes('X · rpm'));assert(labels.includes('Y · index'));
+ const buttons=controls.at(-1).children;
+ const heat=buttons.find(b=>b.textContent==='Heat map');
+ const mesh=buttons.find(b=>b.textContent==='Mesh');
+ heat.onclick();assert(mesh.disabled);heat.onclick();mesh.onclick();assert.equal(mesh['aria-pressed'],'false');
+ const event=(x,y,extra={})=>({clientX:x,clientY:y,button:0,pointerId:77,...extra});
+ const points=field.originals.map((v,i)=>S.point(i,v,field,view,0,100));
+ const x=Math.max(points[0].x,points[3].x)+5;
+ c.onpointerdown(event(0,0,{altKey:true}));c.onpointerup(event(x,250));
+ assert.deepEqual(selections,[[0,3]]);
+ const q=points[0];
+ c.onpointerdown(event(q.x,q.y,{shiftKey:true}));c.onpointermove(event(q.x,q.y-11.5));c.onpointerup();
+ assert.deepEqual(edits[0].map(e=>[e.index,e.value]),[[0,20],[3,10]]);
+ p.slice=true;p.row=1;
+ box.graph(c,field,field.originals,p,false,options);
+ c.onpointerdown(event(300,127.5));c.onpointermove(event(300,110));c.onpointerup();
+ assert.deepEqual(edits[1].map(e=>[e.index,e.value]),[[4,60]]);
+ assert.deepEqual(field.originals,[10,40,90,0,50,100]);
+ console.log('PASS: Classic heat and mesh, physical and fallback axes, HiDPI, box selection, Z group delta and 2D row offsets');
+}
