@@ -19,11 +19,40 @@ class ServerTests(unittest.TestCase):
 
     def test_current_assets_and_version(self):
         with urllib.request.urlopen(self.url+'/api/info') as r:
-            info=json.load(r);self.assertEqual(info['version'],'0.10.8');self.assertTrue(info['ready'])
-        for name in ['checksum-manager.js','checksum-manager.css','checksum-audit.js','context-menu.js','classic.css','surface.js','classic.js','file-workflow.js','appearance.js','app.js','graph.js','window-manager.js','table-tools.js','table-toolbox.js']:
+            info=json.load(r);self.assertEqual(info['version'],'0.10.9');self.assertTrue(info['ready'])
+        for name in ['map-list.js','checksum-manager.js','checksum-manager.css','checksum-audit.js','context-menu.js','classic.css','surface.js','classic.js','file-workflow.js','appearance.js','app.js','graph.js','window-manager.js','table-tools.js','table-toolbox.js']:
             with urllib.request.urlopen(self.url+'/'+name) as r:self.assertEqual(r.status,200)
         self.assertIn('id="workspace-files"',self.html)
         self.assertIn('id="load-error"',self.html)
+
+    def test_loopback_start_without_dns(self):
+        from unittest.mock import patch
+        with patch('socket.getfqdn', side_effect=AssertionError('Unexpected DNS lookup')):
+            with make_server(0) as server:
+                self.assertEqual(server.server_name, '127.0.0.1')
+                self.assertEqual(server.server_port, server.socket.getsockname()[1])
+
+    def test_map_list_preserves_dirty_session_and_preview(self):
+        payload={'file':base64.b64encode((ROOT/'examples/map-list.csv').read_bytes()).decode(),'format':'csv'}
+        with self.assertRaises(urllib.error.HTTPError):
+            self.post('map-list',payload)
+        files={k:base64.b64encode((ROOT/'examples'/('demo.'+k)).read_bytes()).decode() for k in ('xdf','bin')}
+        session=self.post('open',files)
+        key=next(f['key'] for f in session['items'][0]['fields'] if f['role']=='z')
+        value=self.post('read',{'key':key})['values'][0]
+        change={'key':key,'index':0,'mode':'converted','value':value+1}
+        self.post('edit',{'changes':[change]})
+        before=self.post('save',{})
+        preview=self.post('preview',{'changes':[dict(change,value=value+2)]})
+        result=self.post('map-list',payload)
+        self.assertEqual(result['entries'][0]['id'],session['items'][0]['id'])
+        for bad in [dict(payload,path='somewhere'),dict(payload,file='!!!!')]:
+            with self.assertRaises(urllib.error.HTTPError):
+                self.post('map-list',bad)
+        self.assertEqual(self.post('save',{})['bin'],before['bin'])
+        self.post('apply-preview',{'token':preview['token']})
+        self.post('undo',{})
+        self.assertEqual(self.post('save',{})['bin'],before['bin'])
 
     def test_surface_group_transaction(self):
         files={k:base64.b64encode((ROOT/'examples'/('demo.'+k)).read_bytes()).decode() for k in ('xdf','bin')}

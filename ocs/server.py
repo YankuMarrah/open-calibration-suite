@@ -9,10 +9,12 @@ import socket
 import threading
 import xml.etree.ElementTree as ET
 import webbrowser
+from socketserver import TCPServer
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from .core import Definition, Editor
 from . import __version__
+from .map_list import review as review_map_list
 from .ols_inspect import inspect_ols
 from .project import load_latest, match_checksum_profile
 
@@ -26,7 +28,10 @@ class LocalHTTPServer(ThreadingHTTPServer):
     def server_bind(self):
         if hasattr(socket, 'SO_EXCLUSIVEADDRUSE'):
             self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
-        super().server_bind()
+        # HTTPServer would reverse-resolve the loopback address before
+        # listening. Keep startup independent of the local DNS resolver.
+        TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address
 
 
 def make_server(port=8765):
@@ -42,7 +47,7 @@ def make_server(port=8765):
         def do_GET(self):
             if not self.valid_host(): return self.send({'error':'Invalid host'},403)
             if self.path=='/api/info':return self.send({'version':__version__,'editor':'local','ready':True})
-            files={'/checksum-manager.js':('checksum-manager.js','text/javascript'),'/checksum-audit.js':('checksum-audit.js','text/javascript'),'/checksum-manager.css':('checksum-manager.css','text/css'),'/context-menu.js':('context-menu.js','text/javascript'),'/classic.css':('classic.css','text/css'),'/classic.js':('classic.js','text/javascript'),'/surface.js':('surface.js','text/javascript'),'/latest-project.js':('latest-project.js','text/javascript'),'/storage-views.js':('storage-views.js','text/javascript'),'/workspace-layout.js':('workspace-layout.js','text/javascript'),'/':('index.html','text/html'),'/app.js':('app.js','text/javascript'),'/style.css':('style.css','text/css'),'/checksum.js':('checksum.js','text/javascript'),'/graph.js':('graph.js','text/javascript'),'/appearance.js':('appearance.js','text/javascript'),'/file-workflow.js':('file-workflow.js','text/javascript'),'/window-manager.js':('window-manager.js','text/javascript'),'/table-tools.js':('table-tools.js','text/javascript'),'/table-toolbox.js':('table-toolbox.js','text/javascript')}
+            files={'/map-list.js':('map-list.js','text/javascript'),'/checksum-manager.js':('checksum-manager.js','text/javascript'),'/checksum-audit.js':('checksum-audit.js','text/javascript'),'/checksum-manager.css':('checksum-manager.css','text/css'),'/context-menu.js':('context-menu.js','text/javascript'),'/classic.css':('classic.css','text/css'),'/classic.js':('classic.js','text/javascript'),'/surface.js':('surface.js','text/javascript'),'/latest-project.js':('latest-project.js','text/javascript'),'/storage-views.js':('storage-views.js','text/javascript'),'/workspace-layout.js':('workspace-layout.js','text/javascript'),'/':('index.html','text/html'),'/app.js':('app.js','text/javascript'),'/style.css':('style.css','text/css'),'/checksum.js':('checksum.js','text/javascript'),'/graph.js':('graph.js','text/javascript'),'/appearance.js':('appearance.js','text/javascript'),'/file-workflow.js':('file-workflow.js','text/javascript'),'/window-manager.js':('window-manager.js','text/javascript'),'/table-tools.js':('table-tools.js','text/javascript'),'/table-toolbox.js':('table-toolbox.js','text/javascript')}
             if self.path not in files:return self.send({'error':'Not found'},404)
             name,kind=files[self.path]; data=(WEB/name).read_bytes()
             if name=='index.html':data=data.replace(b'__TOKEN__',token.encode())
@@ -73,7 +78,12 @@ def make_server(port=8765):
                     else:
                         e=self.server.editor
                         if e is None:raise ValueError('Open XDF and BIN first')
-                        if self.path=='/api/checksum-profile':
+                        if self.path=='/api/map-list':
+                            if set(data) != {'file', 'format'} or not isinstance(data['file'], str) or len(data['file']) > 2796204:
+                                raise ValueError('Expected a map list up to 2 MiB and its format')
+                            result=review_map_list(base64.b64decode(data['file'],validate=True),
+                                                   data['format'],e.definition,len(e.original))
+                        elif self.path=='/api/checksum-profile':
                             if origin!=f'http://127.0.0.1:{self.server.server_port}':
                                 return self.send({'error':'Invalid origin'},403)
                             if data!={}:raise ValueError('Profile matching accepts no paths or overrides')

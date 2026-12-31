@@ -1,0 +1,6 @@
+Name;Address;Columns;Rows
+"Surface; example";16;4;3
+Curve example;48;8;1
+Switch example;60;1;1
+Different shape;16;3;4
+Missing example;3;1;1
